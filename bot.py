@@ -1,4 +1,4 @@
-import os, json, hmac, hashlib, sqlite3, asyncio, html
+import os, json, hmac, hashlib, sqlite3, asyncio, html, logging, contextlib
 from urllib.parse import parse_qsl
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
@@ -6,27 +6,41 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import (Message, CallbackQuery, ReplyKeyboardMarkup, KeyboardButton,
+from aiogram.types import (ErrorEvent, Message, CallbackQuery, ReplyKeyboardMarkup, KeyboardButton,
     ReplyKeyboardRemove, InlineKeyboardMarkup as IM, InlineKeyboardButton as IB, WebAppInfo)
 
-TOKEN = os.environ["BOT_TOKEN"]
-BASE = os.environ.get("WEBAPP_URL", "").rstrip("/")   # masalan https://xxx.up.railway.app
-SUPER = int(os.environ.get("SUPER_ADMIN_ID", "0"))
-DB = os.environ.get("DB_PATH", "academy.db")
-PORT = int(os.environ.get("PORT", 8080))
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("hambit")
+
+def env(k, d=""):
+    # probel, yangi qator va qo'shtirnoqlarni olib tashlaydi
+    return os.environ.get(k, d).strip().strip("\"'").strip()
+
+TOKEN = env("BOT_TOKEN")
+BASE = env("WEBAPP_URL").rstrip("/")   # masalan https://xxx.up.railway.app
+SUPER = int(env("SUPER_ADMIN_ID", "0") or 0)
+DB = env("DB_PATH", "academy.db")
+PORT = int(env("PORT", "8080"))
 bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
 dp = Dispatcher()
 E = html.escape
 
 # ---------- DB ----------
+def _conn():
+    c = sqlite3.connect(DB, timeout=15)
+    c.row_factory = sqlite3.Row
+    return c
 def rows(sql, a=()):
-    with sqlite3.connect(DB) as c:
-        c.row_factory = sqlite3.Row
+    with contextlib.closing(_conn()) as c:
         return [dict(r) for r in c.execute(sql, a).fetchall()]
 def run(sql, a=()):
-    with sqlite3.connect(DB) as c:
-        return c.execute(sql, a).lastrowid
+    with contextlib.closing(_conn()) as c:
+        cur = c.execute(sql, a); c.commit()
+        return cur.lastrowid
 def init():
+    d = os.path.dirname(DB)
+    if d: os.makedirs(d, exist_ok=True)
+    run("PRAGMA journal_mode=WAL")
     run("""CREATE TABLE IF NOT EXISTS courses(id INTEGER PRIMARY KEY, title TEXT, lang TEXT, levels TEXT,
         grp TEXT, price TEXT, schedule TEXT, info TEXT, active INTEGER DEFAULT 1)""")
     run("CREATE TABLE IF NOT EXISTS admins(tg_id INTEGER PRIMARY KEY)")
@@ -93,14 +107,16 @@ async def ap(c: CallbackQuery, state: FSMContext):
 
 @dp.message(Apply.name)
 async def ap_name(m: Message, state: FSMContext):
+    if not m.text: return await m.answer("Ismingizni matn bilan yozing:")
     await state.update_data(name=m.text); await state.set_state(Apply.phone)
     kb = ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📞 Raqamni yuborish", request_contact=True)]], resize_keyboard=True, one_time_keyboard=True)
     await m.answer("Telefon raqamingizni yuboring yoki yozing:", reply_markup=kb)
 
 @dp.message(Apply.phone)
 async def ap_phone(m: Message, state: FSMContext):
-    d = await state.get_data(); await state.clear()
     phone = m.contact.phone_number if m.contact else m.text
+    if not phone: return await m.answer("Telefon raqamingizni yozing yoki tugma orqali yuboring:")
+    d = await state.get_data(); await state.clear()
     ok = await make_app(d["cid"], m.from_user.model_dump(), d["name"], phone, "bot")
     await m.answer("✅ Arizangiz qabul qilindi! Tez orada admin siz bilan bog'lanadi." if ok else "Kurs topilmadi.", reply_markup=ReplyKeyboardRemove())
     await m.answer("Bosh menyu:", reply_markup=menu(m.from_user.id))
@@ -122,6 +138,7 @@ async def nc(c: CallbackQuery, state: FSMContext):
 
 @dp.message(NewCourse.title)
 async def nc1(m: Message, state: FSMContext):
+    if not m.text: return await m.answer("Matn yozing.")
     await state.update_data(title=m.text); await state.set_state(NewCourse.lang)
     await m.answer("Til?", reply_markup=IM(inline_keyboard=[[IB(text="🇰🇷 Koreys tili", callback_data="l:Koreys tili"), IB(text="🇬🇧 Ingliz tili", callback_data="l:Ingliz tili")]]))
 
@@ -131,6 +148,7 @@ async def nc2(c: CallbackQuery, state: FSMContext):
     await c.message.answer("Qaysi darajalarga mos? (masalan: TOPIK 1-2 / A1-A2)"); await c.answer()
 
 async def step(m, state, key, nxt, ask):
+    if not m.text: return await m.answer("Matn yozing.")
     await state.update_data(**{key: m.text}); await state.set_state(nxt); await m.answer(ask)
 @dp.message(NewCourse.levels)
 async def nc3(m: Message, s: FSMContext): await step(m, s, "levels", NewCourse.grp, "Guruh kodi? (masalan: KB1, GB1, KBGB1 — o'zingiz yozasiz)")
@@ -143,6 +161,7 @@ async def nc6(m: Message, s: FSMContext): await step(m, s, "schedule", NewCourse
 
 @dp.message(NewCourse.info)
 async def nc7(m: Message, state: FSMContext):
+    if not m.text: return await m.answer("Matn yozing.")
     d = await state.get_data(); await state.clear()
     run("INSERT INTO courses(title,lang,levels,grp,price,schedule,info) VALUES(?,?,?,?,?,?,?)",
         (d["title"], d["lang"], d["levels"], d["grp"], d["price"], d["schedule"], m.text))
@@ -192,12 +211,30 @@ async def na(c: CallbackQuery, state: FSMContext):
 
 @dp.message(NewAdmin.who)
 async def na1(m: Message, state: FSMContext):
-    uid = m.forward_from.id if m.forward_from else (int(m.text) if (m.text or "").strip().isdigit() else None)
+    fo = getattr(m, "forward_origin", None)
+    uid = getattr(getattr(fo, "sender_user", None), "id", None) or (int(m.text.strip()) if (m.text or "").strip().isdigit() else None)
     if not uid: return await m.answer("ID raqam yozing yoki forward qiling.")
     await state.clear(); run("INSERT OR IGNORE INTO admins VALUES(?)", (uid,))
     await m.answer(f"✅ {uid} admin qilindi.", reply_markup=adm_kb())
 
+@dp.error()
+async def on_error(e: ErrorEvent):
+    log.exception("Handler xatosi: %s", e.exception)
+    return True
+
 # ---------- MINI APP API ----------
+@web.middleware
+async def mw(r, handler):
+    try:
+        return await handler(r)
+    except web.HTTPException:
+        raise
+    except (KeyError, ValueError, TypeError):
+        return web.json_response({"ok": False, "error": "bad request"}, status=400)
+    except Exception:
+        log.exception("API xatosi: %s", r.path)
+        return web.json_response({"ok": False}, status=500)
+
 def auth(r):
     d = dict(parse_qsl(r.headers.get("X-Init", ""), keep_blank_values=True)); h = d.pop("hash", "")
     s = "\n".join(f"{k}={v}" for k, v in sorted(d.items()))
@@ -209,8 +246,12 @@ def adm(r):
     if not is_admin(u["id"]): raise web.HTTPForbidden()
     return u
 R = web.RouteTableDef()
+@R.get("/")
+async def health(r): return web.Response(text="ok")
 @R.get("/app")
-async def page(r): return web.FileResponse(os.path.join(os.path.dirname(__file__), "webapp.html"))
+async def page(r):
+    return web.FileResponse(os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp.html"),
+                            headers={"Cache-Control": "no-store"})
 @R.get("/api/me")
 async def me(r): return web.json_response({"admin": is_admin(auth(r)["id"])})
 @R.get("/api/courses")
@@ -245,8 +286,21 @@ async def api_adm(r):
 
 async def main():
     init()
-    app = web.Application(); app.add_routes(R)
+    app = web.Application(middlewares=[mw]); app.add_routes(R)
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
-    await dp.start_polling(bot)
+    log.info("Web server ishga tushdi, port %s", PORT)
+    while True:
+        try:
+            await bot.delete_webhook(drop_pending_updates=False)
+            log.info("Polling boshlandi")
+            await dp.start_polling(bot)
+            break                      # signal bilan to'xtatilgan (deploy/restart)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Polling yiqildi, 5 soniyadan keyin qayta uriniladi")
+            await asyncio.sleep(5)
+    await runner.cleanup()
+
 asyncio.run(main())
