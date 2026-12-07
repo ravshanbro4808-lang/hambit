@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hambit Academy</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f2f5f9;--card:#fff;--ink:#0f2742;--mut:#5d6f84;--acc:#0e8a7d;--hot:#d6453d;--line:#dbe3ec}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1824;--card:#15263a;--ink:#eaf1f8;--mut:#93a6bb;--acc:#35c2b3;--line:#27405a}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:78px}
+header{padding:20px 16px 8px}h1{margin:0;font-size:24px}header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+main{padding:8px 16px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{margin:0 0 6px;font-size:18px}.tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--acc);color:#fff;margin:0 6px 6px 0}
+.tag.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{font-size:14px;color:var(--mut);margin:2px 0}.row b{color:var(--ink)}
+button,.btn{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+button.s{background:transparent;color:var(--ink);border:1px solid var(--line)}button.d{background:var(--hot)}
+input,textarea,select{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0 10px}
+label{font-size:14px;color:var(--mut)}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mut);border-radius:8px;padding:9px 2px;font-size:14px}nav button.on{color:var(--acc)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}.new{border-left:4px solid var(--hot)}
+</style></head><body>
+<header><h1>Hambit Academy</h1><p>Koreys va ingliz tili · onlayn kurslar</p></header>
+<main id="v"></main><nav id="nav"></nav>
+<script>
+const tg=Telegram.WebApp;tg.ready();tg.expand();
+let admin=false,tab="courses",courses=[],apps=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api=async(p,m="GET",b)=>{const r=await fetch(p,{method:m,headers:{"X-Init":tg.initData,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(!r.ok)throw new Error(r.status);return r.json()};
+const $=id=>document.getElementById(id);
+async function load(){try{admin=(await api("/api/me")).admin;await refresh();}catch(e){$("v").innerHTML='<div class="empty">Ilovani Telegram ichidan oching.</div>';return}nav();draw()}
+async function refresh(){courses=await api("/api/courses"+(admin&&tab=="manage"?"?all=1":""));if(admin&&tab=="apps")apps=await api("/api/admin/apps")}
+function nav(){const t=[["courses","📚 Kurslar"]];if(admin)t.push(["manage","⚙️ Kurslar"],["apps","📥 Arizalar"],["more","👤 Admin"]);
+$("nav").innerHTML=t.map(([k,l])=>`<button class="${tab==k?"on":""}" onclick="go('${k}')">${l}</button>`).join("");$("nav").style.display=t.length>1?"flex":"none"}
+async function go(k){tab=k;await refresh();nav();draw()}
+const info=c=>`<span class="tag">${esc(c.lang)}</span><span class="tag g">${esc(c.grp)}</span>
+<div class="row">🎯 Daraja: <b>${esc(c.levels)}</b></div><div class="row">💰 <b>${esc(c.price)}</b></div><div class="row">🕒 ${esc(c.schedule)}</div>
+<p style="margin:8px 0 0;font-size:15px">${esc(c.info)}</p>`;
+function draw(){const v=$("v");
+if(tab=="courses")v.innerHTML=courses.length?courses.map(c=>`<div class="card"><h3>${esc(c.title)}</h3>${info(c)}<div class="acts"><button onclick="apply(${c.id})">Ro'yxatdan o'tish</button></div></div>`).join(""):'<div class="empty">Hozircha kurslar yo\'q.</div>';
+if(tab=="manage")v.innerHTML=`<button onclick="form()">+ Kurs qo'shish</button>`+courses.map(c=>`<div class="card"><h3>${esc(c.title)} ${c.active?"":"<small>(yashirin)</small>"}</h3>${info(c)}<div class="acts"><button class="s" onclick="tgl(${c.id})">${c.active?"Yashirish":"Ko'rsatish"}</button><button class="d" onclick="del(${c.id})">O'chirish</button></div></div>`).join("");
+if(tab=="apps")v.innerHTML=apps.length?apps.map(a=>`<div class="card ${a.status=="yangi"?"new":""}"><h3>${esc(a.name)}</h3><div class="row">📚 <b>${esc(a.title||"?")}</b> · ${esc(a.grp||"")}</div><div class="row">📞 ${esc(a.phone)} · ${esc(a.src)} · ${esc(a.created)}</div><div class="acts"><a class="btn" href="#" onclick="tg.openTelegramLink?tg.openTelegramLink('${esc(a.link)}'):location.href='${esc(a.link)}';return false">💬 Telegramdan yozish</a>${a.status=="yangi"?`<button class="s" onclick="done(${a.id})">Ko'rildi</button>`:""}</div></div>`).join(""):'<div class="empty">Arizalar yo\'q.</div>';
+if(tab=="more")v.innerHTML=`<div class="card"><h3>Admin qo'shish</h3><label>Telegram ID raqami</label><input id="aid" inputmode="numeric" placeholder="123456789"><button onclick="addAdm()">Admin qilish</button></div>`}
+function apply(id){const c=courses.find(x=>x.id==id);$("v").innerHTML=`<div class="card"><h3>${esc(c.title)}</h3><label>Ism va familiya</label><input id="n" value="${esc([tg.initDataUnsafe.user?.first_name,tg.initDataUnsafe.user?.last_name].filter(Boolean).join(" "))}"><label>Telefon raqam</label><input id="p" type="tel" placeholder="+998 90 123 45 67"><div class="acts"><button onclick="send(${id})">Yuborish</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
+async function send(id){const n=$("n").value.trim(),p=$("p").value.trim();if(!n||!p)return tg.showAlert("Ism va telefonni to'ldiring");
+await api("/api/apply","POST",{course_id:id,name:n,phone:p});$("v").innerHTML='<div class="empty"><h3>✅ Ariza qabul qilindi</h3>Admin tez orada siz bilan Telegramda bog\'lanadi.</div>'}
+function form(){const f=(i,l,t)=>`<label>${l}</label>${t?`<textarea id="${i}" rows="3"></textarea>`:`<input id="${i}">`}`;
+$("v").innerHTML=`<div class="card"><h3>Yangi kurs</h3>${f("t","Kurs nomi")}<label>Til</label><select id="l"><option>Koreys tili</option><option>Ingliz tili</option></select>${f("lv","Mos darajalar (TOPIK 1-2, A1-A2)")}${f("g","Guruh kodi (KB1, GB1, KBGB1...)")}${f("pr","Narxi")}${f("sc","Dars jadvali")}${f("inf","Kurs haqida ma'lumot",1)}<div class="acts"><button onclick="save()">Saqlash</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
+async function save(){const g=i=>$(i).value.trim(),b={title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),info:g("inf")};
+if(!b.title||!b.grp)return tg.showAlert("Kurs nomi va guruhni yozing");await api("/api/admin/course","POST",b);go("manage")}
+async function tgl(i){await api(`/api/admin/course/${i}/toggle`,"POST");go("manage")}
+function del(i){tg.showConfirm("Kurs o'chirilsinmi?",async ok=>{if(ok){await api(`/api/admin/course/${i}`,"DELETE");go("manage")}})}
+async function done(i){await api(`/api/admin/app/${i}/done`,"POST");go("apps")}
+async function addAdm(){const v=$("aid").value.trim();if(!/^\d+$/.test(v))return tg.showAlert("Faqat raqam yozing");await api("/api/admin/admin","POST",{tg_id:v});tg.showAlert("Admin qo'shildi");$("aid").value=""}
+load();
+</script></body></html>
