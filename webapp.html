@@ -169,6 +169,47 @@ nav button.on .bdg{background:#fff;color:var(--red)}
 .sk{height:170px;border:2px solid var(--line);border-radius:6px;background:linear-gradient(90deg,var(--s1) 25%,var(--card) 50%,var(--s1) 75%);background-size:200% 100%;animation:sh 1.2s linear infinite;opacity:.6}
 @keyframes sh{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.il{opacity:1!important;transform:none!important}}
+
+/* ===== yangi dizayn ===== */
+:root{--bg:#eef1f8;--card:#fff;--ink:#0f1a3a;--mut:#5b678a;--line:#dce2f0;--navy:#1b2a6b;--red:#e0414b;--sh:rgba(27,42,107,.13);--rule:transparent;--s1:#e8ecfa;--s2:#fdeceb;--hd:"Public Sans",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1226;--card:#121c38;--ink:#eef1fb;--mut:#97a3c4;--line:#26345e;--navy:#3d57d6;--red:#ef5a63;--sh:rgba(0,0,0,.45);--s1:#1b2850;--s2:#3a2030}}
+body{background:var(--bg)}
+header{margin:0;padding:26px 18px 30px;border:0;border-radius:0 0 28px 28px;background:linear-gradient(135deg,#16256a,#2b3fa6 55%,#c6303e 135%);color:#fff;align-items:center}
+header h1{font:800 30px/1 var(--hd);letter-spacing:-.5px}header p{color:rgba(255,255,255,.8)}
+.seal{width:58px;height:58px;border-radius:18px;background:rgba(255,255,255,.18);box-shadow:none;transform:none;animation:none;font-size:30px}
+.seal.big{width:92px;height:92px;border-radius:28px;background:var(--navy);font-size:28px}.seal.wait{background:var(--wait);box-shadow:none}
+main{padding:18px 12px;gap:16px}
+.tk{display:block;border:0;border-radius:22px;overflow:hidden;box-shadow:0 10px 28px var(--sh)}
+.stub{width:auto;flex-direction:row;gap:12px;padding:14px 16px;border-radius:0;background:linear-gradient(120deg,#1b2a6b,#c6303e)}
+.tk.e .stub{background:linear-gradient(120deg,#0f5e73,#2b3fa6)}.tk.new .stub{background:var(--red)}.tk.off .stub{background:#6b7385}
+.stub em{font-size:30px}
+.stub span{writing-mode:horizontal-tb;transform:none;max-height:none;font:800 15px/1 var(--bd);letter-spacing:.5px;background:rgba(255,255,255,.2);padding:7px 13px;border-radius:99px}
+.mn{border:0;padding:16px}.mn h3{font:800 22px/1.2 var(--hd)}
+.tag{border:0;background:var(--s1);color:var(--ink)}.tag.lg{background:var(--navy);color:#fff}.tag.hid{background:var(--s2);color:var(--red)}
+.kv{grid-template-columns:76px minmax(0,1fr);column-gap:8px}.kv+.kv{border-top:1px solid var(--line)}
+button.acch{border:0;border-radius:14px;box-shadow:none;background:var(--s1)}
+button.acch:active{transform:scale(.98);box-shadow:none;background:var(--line)}
+.acct{font:800 16px var(--hd)}.cnt{background:var(--navy)}
+.ie{border:0;box-shadow:none;border-radius:11px;transform:none!important;background:var(--s1)}.il:nth-child(even) .ie{background:var(--s2)}
+button.gc{flex-wrap:nowrap;align-items:center;border:0;border-radius:16px;box-shadow:none;background:var(--s2);margin:12px 0 4px;padding:12px 16px}
+button.gc:active{transform:scale(.98);box-shadow:none;background:var(--s2)}
+.gc span,.gc small{white-space:nowrap;flex:none}.gc b{white-space:nowrap;flex:none;font:800 26px/1 var(--hd);letter-spacing:1px}
+.fact{border:0;border-radius:14px;background:var(--s1)}.chip{border:0;border-radius:8px;background:var(--card)}
+.buy{border-top:1px solid var(--line)}.price b{font:800 21px/1.2 var(--hd)}
+button,.btn{border:0;border-radius:14px;box-shadow:none;background:var(--navy);color:#fff;padding:12px 18px}
+button:active,.btn:active{transform:scale(.97);box-shadow:none;background:var(--red);border:0;color:#fff}
+button.s,.btn{background:var(--s1);color:var(--ink);box-shadow:none}
+button.s:active,.btn:active{background:var(--line);color:var(--ink);box-shadow:none;border:0}
+button.d,button.ok{box-shadow:none;border:0}button.d:active,button.ok:active{background:var(--navy);box-shadow:none}
+.seg,.fl button{border:0;background:var(--s1)}.seg{border-radius:14px}.fl button.on,.seg button.on{background:var(--navy);color:#fff}
+.sheet{border:0;border-radius:22px;box-shadow:0 10px 28px var(--sh)}.sheet h3{border:0;font:800 22px/1.2 var(--hd)}
+input,textarea,select{background:var(--s1);border:2px solid transparent;border-radius:12px;padding:12px 14px;margin-top:6px}
+input:focus,textarea:focus,select:focus{border-color:var(--navy);box-shadow:none}
+.amt{border:0;border-radius:14px}.bank{border:0;border-radius:18px;box-shadow:0 8px 20px var(--sh)}
+label.drop{border-radius:14px}.st{border:0;background:var(--s1)}
+nav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 8px 24px var(--sh)}
+nav button{padding:13px 2px 11px;border-radius:0}nav button+button{border-left:0}nav button.on::before{display:none}
+.toast{border:0;border-radius:14px;box-shadow:none;bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 </style></head><body>
 <header><div><h1>Hambit<br>Academy</h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
@@ -195,6 +236,10 @@ const ask=msg=>new Promise(r=>{try{tg.showConfirm(msg,r)}catch(e){r(confirm(msg)
 function bad(){hap("heavy");const c=document.querySelector("#v .sheet");if(c){c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake")}}
 
 /* ---- yordamchilar ---- */
+const cap=s=>{s=String(s||"");return s.charAt(0).toUpperCase()+s.slice(1)};
+const UM=["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
+const fDate=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");return m?`${+m[3]}-${UM[+m[2]-1]} ${m[1]}`:s};
+const fMon=s=>{const m=/^(\d{4})-(\d\d)$/.exec(s||"");return m?`${cap(UM[+m[2]-1])} ${m[1]} oyigacha`:s};
 const isK=c=>/koreys/i.test(c.lang);
 const glyph=c=>isK(c)?"한":"Aa";
 const fmtP=s=>{s=String(s??"").trim();if(/^\d[\d\s]*$/.test(s))s=s.replace(/\s/g,"")+" so'm";return s.replace(/\d{4,}/g,n=>n.replace(/\B(?=(\d{3})+(?!\d))/g," "))};
@@ -209,12 +254,12 @@ function acc(c){
   const L=c.lines&&c.lines.length?c.lines:(c.info?[["✅",c.info]]:[]);
   if(!L.length)return"";
   const o=!!S.open[c.id];
-  return `<div class="acc${o?" open":""}" data-id="${c.id}"><button class="acch" data-act="acc" data-id="${c.id}" aria-expanded="${o}"><span class="acct">Kursda nima bor</span><span class="cnt">${L.length}</span><i class="chev"></i></button><div class="accb"><div class="acci">${L.map(([e,t],n)=>`<div class="il" style="--d:${n*45}ms"><span class="ie">${esc(e)}</span><span class="it">${esc(t)}</span></div>`).join("")}</div></div></div>`;
+  return `<div class="acc${o?" open":""}" data-id="${c.id}"><button class="acch" data-act="acc" data-id="${c.id}" aria-expanded="${o}"><span class="acct">Kurs haqida</span><span class="cnt">${L.length}</span><i class="chev"></i></button><div class="accb"><div class="acci">${L.map(([e,t],n)=>`<div class="il" style="--d:${n*45}ms"><span class="ie">${esc(e)}</span><span class="it">${esc(t)}</span></div>`).join("")}</div></div></div>`;
 }
 function facts(c){
   const L=[];
   if(c.schedule&&c.schedule.trim())L.push({e:"🗓",k:"Dars kunlari",v:`<div class="chips">${chips(c.schedule)}</div>`,w:1});
-  [["⏰","Dars soati",c.ltime],["📍","Qayerda",c.place],["🖥","Platforma",c.platform]].forEach(([e,k,v])=>{if(v&&String(v).trim())L.push({e,k,v:esc(v),w:0})});
+  [["🚀","Boshlanadi",fDate(c.starts)],["📝","Ro'yxat",fMon(c.reg_until)],["⏰","Dars soati",c.ltime],["📍","Qayerda",c.place],["🖥","Platforma",c.platform]].forEach(([e,k,v])=>{if(v&&String(v).trim())L.push({e,k,v:esc(v),w:0})});
   if(!L.length)return"";
   const nw=L.filter(x=>!x.w),lastNW=nw.length%2?nw[nw.length-1]:null;
   return `<div class="facts">`+L.map(x=>`<div class="fact${x.w||x===lastNW?" w":""}"><div class="fk"><i>${x.e}</i>${x.k}</div><div class="fv">${x.v}</div></div>`).join("")+`</div>`;
@@ -250,7 +295,7 @@ my:()=>S.my.length?S.my.map((a,i)=>{
     :a.channel?`<button class="ok" data-act="join" data-u="${esc(a.channel)}">📣 Kanalga qo'shilish</button>`:`<div class="hint">Admin tez orada kanal havolasini yuboradi.</div>`;
   return `<article class="tk k" style="--i:${i}"><div class="stub"><em>${a.pay=="tasdiqlandi"?"✓":"…"}</em><span>${esc(a.grp)}</span></div><div class="mn"><h3>${esc(a.title||"Kurs")}</h3>${steps(a)}${kv("Sana",a.created)}${kv("Soat",a.ltime)}${kv("Qayerda",a.place)}${kv("Platforma",a.platform)}${kv("Narx",a.price?fmtP(a.price):"")}<div class="acts">${act}</div></div></article>`}).join(""):empty("Ariza yo'q","Kursni tanlab, ro'yxatdan o'ting."),
 apps:()=>S.apps.length?S.apps.map((a,i)=>`<article class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><h3>${esc(a.name)}</h3><div class="tags"><span class="tag lg">${esc(a.title||"?")}</span>${chipPay(a.pay)}</div>
-${kv("Guruh",a.grp)}${kv("Telefon",`<a href="tel:${esc(String(a.phone).replace(/[^\d+]/g,""))}">${esc(a.phone)}</a>`,1)}${kv("Telegram",tgName(a),1)}${kv("Sana",a.created)}${kv("Manba",a.src)}
+${kv("Sana",a.created)}${kv("Guruh",a.grp)}${kv("Telefon",`<a href="tel:${esc(String(a.phone).replace(/[^\d+]/g,""))}">${esc(a.phone)}</a>`,1)}${kv("Telegram",tgName(a),1)}${kv("Manba",cap(a.src))}
 <div class="acts"><button data-act="contact" data-u="${esc(a.link)}">💬 Telegramdan yozish</button>${a.status=="yangi"?`<button class="s" data-act="seen" data-id="${a.id}">Ko'rildi</button>`:""}<button class="d" data-act="appdel" data-id="${a.id}">O'chirish</button></div></div></article>`).join(""):empty("Bo'sh","Arizalar yo'q."),
 pays:()=>`<div class="fl">${[["kutilmoqda","Kutilmoqda"],["tasdiqlandi","Tasdiqlangan"],["rad etildi","Rad etilgan"],["","Hammasi"]].map(([f,l])=>`<button class="${S.payF==f?"on":""}" data-act="payf" data-f="${f}">${l}</button>`).join("")}</div>`
  +(S.pays.length?S.pays.map((p,i)=>`<article class="tk k" style="--i:${i}"><div class="stub"><em>💳</em><span>#${p.id}</span></div><div class="mn"><div class="pay-row">
@@ -303,6 +348,8 @@ ${f("g","Guruh kodi",c.grp,"KB1, GB1, KBGB1")}
 ${f("pr","Narxi",c.price,"400 000 so'm/oy")}
 ${f("sc","Dars kunlari",c.schedule,"Du / Chor / Juma")}
 ${f("tm","Dars soati",c.ltime,"19:00-20:30")}
+<label for="sd">Darslar boshlanadigan sana</label><input id="sd" type="date" value="${esc(c.starts||"")}">
+<label for="rm">Ro'yxatdan o'tish qaysi oygacha</label><input id="rm" type="month" value="${esc(c.reg_until||"")}">
 ${f("pl","Qayerda o'tiladi",c.id?c.place:"Onlayn","Onlayn")}
 ${f("pf","Platforma",c.platform,"Zoom, Google Meet yoki Telegram")}
 ${f("ch","Kanal havolasi",c.channel,"https://t.me/... yoki @kanal")}
@@ -390,7 +437,7 @@ pdec:async d=>{
 cnew:()=>{S.view={t:"cform",c:null};render();window.scrollTo({top:0})},
 cedit:d=>{S.view={t:"cform",c:S.courses.find(x=>x.id==d.id)};render();window.scrollTo({top:0})},
 csave:async()=>{
-  const g=i=>$(i).value.trim(),b={id:S.view.c&&S.view.c.id,title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),ltime:g("tm"),place:g("pl"),platform:g("pf"),channel:g("ch"),info:g("inf")};
+  const g=i=>$(i).value.trim(),b={id:S.view.c&&S.view.c.id,title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),ltime:g("tm"),starts:g("sd"),reg_until:g("rm"),place:g("pl"),platform:g("pf"),channel:g("ch"),info:g("inf")};
   if(!b.title||!b.grp){bad();return toast("Kurs nomi va guruh kodini yozing","err")}
   await api("/api/admin/course","POST",b);hapN("success");toast("Saqlandi ✓","ok");await go("manage","courses");
 },

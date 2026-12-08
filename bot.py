@@ -60,9 +60,9 @@ EMO = re.compile(r"^([\u2190-\u2BFF\U0001F000-\U0001FAFF\uFE0F\u200D]+)\s*(.*)$"
 RULES = [
     (("topik", "imtihon", "test", "exam", "ielts", "toefl"), "📝"),
     (("sertifikat", "diplom", "certificate"), "🎓"),
-    (("grammatika", "grammar", "qoida"), "✏️"),
+    (("grammatika", "gramatika", "grammar", "qoida"), "✏️"),
     (("gapir", "suhbat", "speaking", "so'zlash", "muloqot", "talaffuz"), "🗣"),
-    (("so'z", "lug'at", "lugat", "vocab"), "🔤"),
+    (("so'z", "söz", "lug'at", "lugat", "vocab"), "🔤"),
     (("tinglash", "listening", "audio", "eshit"), "🎧"),
     (("yozish", "writing", "insho"), "✍️"),
     (("o'qish", "reading", "kitob", "darslik"), "📖"),
@@ -84,7 +84,7 @@ def _pick(t):
         if any(k in n for k in kws): return e
     return "✅"
 START = ("topik", "grammatika", "grammar", "gapirish", "speaking", "so'zlar", "lug'at", "vocabulary",
-         "tinglash", "listening", "yozish", "writing", "o'qish", "reading", "sertifikat", "imtihon", "ielts", "toefl")
+         "tinglash", "listening", "yozish", "writing", "o'qish", "reading", "sertifikat", "imtihon", "ielts", "toefl", "gramatika", "so'z", "söz", "test", "talaffuz")
 CONJ = {"va", "hamda", "ham", "and", "&"}
 def _kwsplit(p):
     """Tinish belgisiz bitta uzun qatorda 3 va undan ko'p mavzu so'zi bo'lsa, ularni ajratadi."""
@@ -109,7 +109,9 @@ def info_lines(text):
     for p in re.split(r"\n+", (text or "").replace("\r", "\n").strip()):
         p = re.sub(r"^[\s\-\*\u2022\u00b7\u25aa\u25cf]+", "", p).strip()
         if not p: continue
-        if EMO.match(p): out.append(p); continue
+        m0 = EMO.match(p)
+        if m0 and len(_kwsplit(m0.group(2))) < 2: out.append(p); continue
+        if m0: p = m0.group(2)
         subs = re.split(r"(?<=[.!?;])\s+", p)
         if len(subs) == 1 and p.count(",") >= 2: subs = p.split(",")
         if len(subs) == 1: subs = _kwsplit(p)
@@ -153,7 +155,7 @@ def init():
     run("PRAGMA journal_mode=WAL")
     run("""CREATE TABLE IF NOT EXISTS courses(id INTEGER PRIMARY KEY, title TEXT, lang TEXT, levels TEXT,
         grp TEXT, price TEXT, schedule TEXT, info TEXT, active INTEGER DEFAULT 1)""")
-    for col in ("ltime", "place", "platform", "channel"): add_col("courses", col, "TEXT DEFAULT ''")
+    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until"): add_col("courses", col, "TEXT DEFAULT ''")
     run("CREATE TABLE IF NOT EXISTS admins(tg_id INTEGER PRIMARY KEY)")
     run("""CREATE TABLE IF NOT EXISTS apps(id INTEGER PRIMARY KEY, course_id INTEGER, tg_id INTEGER, username TEXT,
         name TEXT, phone TEXT, src TEXT, status TEXT DEFAULT 'yangi', created TEXT DEFAULT CURRENT_TIMESTAMP)""")
@@ -186,19 +188,27 @@ def resolve_user(txt):
     return None
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
-CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "place", "platform", "channel", "info"]
+CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "channel", "info"]
 FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"),
-          ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("place", "Qayerda o'tiladi"), ("platform", "Platforma"),
+          ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi oyi"), ("place", "Qayerda o'tiladi"), ("platform", "Platforma"),
           ("channel", "Kanal havolasi"), ("info", "Kurs haqida ma'lumot")]
 LANGS = ["Koreys tili", "Ingliz tili"]
 def insert_course(d):
     return run(f"INSERT INTO courses({','.join(CKEYS)}) VALUES({','.join('?' * len(CKEYS))})", [str(d.get(k) or "")[:1500] for k in CKEYS])
 
+UZM = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
+def fdd(s):
+    m = re.match(r"^(\d{4})-(\d\d)-(\d\d)$", str(s or "").strip())
+    return f"{int(m[3])}-{UZM[int(m[2]) - 1]} {m[1]}" if m else s
+def fdm(s):
+    m = re.match(r"^(\d{4})-(\d\d)$", str(s or "").strip())
+    return f"{cap(UZM[int(m[2]) - 1])} {m[1]} oyigacha" if m else s
 def kv(e, k, v): return f"{e} {k}: {E(str(v))}\n" if str(v or "").strip() else ""
 def card(c, admin=False):
     t = f"📚 <b>{E(c['title'])}</b> ({E(c['lang'])})\n"
     t += kv("🎯", "Daraja", c.get("levels")) + f"👥 Guruh kodi: <b>{E(c['grp'])}</b>\n"
     t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("📍", "Qayerda", c.get("place"))
+    t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat", fdm(c.get("reg_until")))
     t += kv("🖥", "Platforma", c.get("platform")) + kv("💰", "Narx", c.get("price"))
     if admin: t += kv("📣", "Kanal", c.get("channel"))
     inf = info_html(c.get("info"))
@@ -301,6 +311,8 @@ FLOW = [("levels", "Qaysi darajalarga mos? (masalan: TOPIK 1-2 / A1-A2)"),
         ("price", "Narxi? (masalan: 400 000 so'm/oy)"),
         ("schedule", "Dars kunlari? (masalan: Du-Chor-Juma)"),
         ("ltime", "Dars soati? (masalan: 19:00-20:30)"),
+        ("starts", "Darslar qachondan boshlanadi? (masalan: 2027-01-05 yoki 5-yanvar; o'tkazish uchun «-»)"),
+        ("reg_until", "Ro'yxatdan o'tish qaysi oygacha? (masalan: 2027-01 yoki yanvar; o'tkazish uchun «-»)"),
         ("place", "Qayerda o'tiladi? (masalan: Onlayn)"),
         ("platform", "Qaysi platformada? (masalan: Zoom / Google Meet / Telegram)"),
         ("channel", "Kanal havolasi? To'lov tasdiqlangach o'quvchiga yuboriladi.\n(masalan: https://t.me/+abc... yoki @kanal; o'tkazib yuborish uchun «-» yozing)"),
@@ -460,6 +472,7 @@ async def nc_flow(m: Message, state: FSMContext):
     if key == "channel":
         val = norm_link(val)
         if val is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-» yuboring.")
+    if val == "-" and key != "info": val = ""
     if key == "info": val = fmt_info(val)
     if i + 1 < len(FLOW):
         await state.update_data(**{key: val, "i": i + 1}); return await m.answer(FLOW[i + 1][1])
@@ -506,7 +519,7 @@ async def ef(c: CallbackQuery, state: FSMContext):
         kb = [[IB(text=("🇰🇷 " if n == 0 else "🇬🇧 ") + t, callback_data=f"elg:{i}:{n}") for n, t in enumerate(LANGS)]]
         await c.message.answer("Tilni tanlang:", reply_markup=IM(inline_keyboard=kb)); return await c.answer()
     await state.set_state(EditField.val); await state.update_data(i=int(i), k=k)
-    hint = "\n(Tozalash uchun «-» yozing)" if k in ("channel", "ltime", "place", "platform", "schedule", "levels") else ""
+    hint = "\n(Tozalash uchun «-» yozing)" if k in ("channel", "ltime", "starts", "reg_until", "place", "platform", "schedule", "levels") else ""
     await c.message.answer(f"Yangi qiymatni yozing — {dict(FIELDS)[k]}:{hint}"); await c.answer()
 
 @dp.callback_query(F.data.startswith("elg:"))
