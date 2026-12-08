@@ -107,28 +107,17 @@ def _kwsplit(p):
         if part: out.append(" ".join(part))
     return out
 def info_lines(text):
-    """Matnni qatorlarga bo'lib, har biriga mos belgi (emoji) qo'yadi. Qayta ishlatilsa ham buzilmaydi."""
-    out = []
-    for p in re.split(r"\n+", (text or "").replace("\r", "\n").strip()):
-        p = re.sub(r"^[\s\-\*\u2022\u00b7\u25aa\u25cf]+", "", p).strip()
-        if not p: continue
-        m0 = EMO.match(p)
-        if m0 and len(_kwsplit(m0.group(2))) < 2: out.append(p); continue
-        if m0: p = m0.group(2)
-        subs = re.split(r"(?<=[.!?;])\s+", p)
-        if len(subs) == 1 and p.count(",") >= 2: subs = p.split(",")
-        if len(subs) == 1: subs = _kwsplit(p)
-        out += [s for s in subs if s.strip()]
+    """Har bir qator = bitta band. Gapni bo'laklarga bo'lmaydi; faqat mos belgi (emoji) tanlaydi."""
     res = []
-    for p in out[:12]:
-        m = EMO.match(p)
-        if m: e, t = m.group(1), m.group(2)
-        else: e, t = None, p
+    for q in re.split(r"\n+", (text or "").replace("\r", "\n").strip()):
+        q = re.sub(r"^[\s\-\*\u2022\u00b7\u25aa\u25cf]+", "", q).strip()
+        if not q: continue
+        m = EMO.match(q)
+        e, t = (m.group(1), m.group(2)) if m else (None, q)
         t = re.sub(r"\s+", " ", t).strip().rstrip(".,;:!").strip()
         if not t: continue
-        t = t[0].upper() + t[1:]
-        res.append([e or _pick(t), t[:200]])
-    return res
+        res.append([e or _pick(t), (t[0].upper() + t[1:])[:200]])
+    return res[:10]
 def fmt_info(text): return "\n".join(f"{e} {t}" for e, t in info_lines(text))
 def info_html(text): return "\n".join(f"{e} {E(t)}" for e, t in info_lines(text))
 
@@ -158,7 +147,7 @@ def init():
     run("PRAGMA journal_mode=WAL")
     run("""CREATE TABLE IF NOT EXISTS courses(id INTEGER PRIMARY KEY, title TEXT, lang TEXT, levels TEXT,
         grp TEXT, price TEXT, schedule TEXT, info TEXT, active INTEGER DEFAULT 1)""")
-    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until"): add_col("courses", col, "TEXT DEFAULT ''")
+    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until", "fmt", "address"): add_col("courses", col, "TEXT DEFAULT ''")
     run("CREATE TABLE IF NOT EXISTS admins(tg_id INTEGER PRIMARY KEY)")
     run("""CREATE TABLE IF NOT EXISTS apps(id INTEGER PRIMARY KEY, course_id INTEGER, tg_id INTEGER, username TEXT,
         name TEXT, phone TEXT, src TEXT, status TEXT DEFAULT 'yangi', created TEXT DEFAULT CURRENT_TIMESTAMP)""")
@@ -191,9 +180,9 @@ def resolve_user(txt):
     return None
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
-CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "info"]
+CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "fmt", "address", "info"]
 FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"),
-          ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi sanasi"), ("place", "Qayerda o'tiladi"), ("platform", "Platforma"),
+          ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi sanasi"), ("fmt", "Dars formati"), ("address", "Manzil"), ("platform", "Platforma"),
           ("info", "Kurs haqida ma'lumot")]
 LANGS = ["Koreys tili", "Ingliz tili"]
 def insert_course(d):
@@ -213,13 +202,13 @@ def kv(e, k, v): return f"{e} {k}: {E(str(v))}\n" if str(v or "").strip() else "
 def card(c, admin=False):
     t = f"📚 <b>{E(c['title'])}</b> ({E(c['lang'])})\n"
     t += kv("🎯", "Daraja", c.get("levels")) + f"👥 Guruh kodi: <b>{E(c['grp'])}</b>\n"
-    t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("📍", "Qayerda", c.get("place"))
+    t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("🧭", "Format", FMT_L.get(c.get("fmt"), "")) + kv("📍", "Manzil" if c.get("fmt") in ("oflayn", "aralash") else "Qayerda", c.get("address") if c.get("fmt") in ("oflayn", "aralash") else c.get("place"))
     t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat oxirgi sanasi", fdm(c.get("reg_until")))
     t += kv("🖥", "Platforma", c.get("platform")) + kv("💰", "Narx", c.get("price"))
     inf = info_html(c.get("info"))
     return t + ("\n" + inf if inf else "")
 
-APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.channel, c.ltime, c.place, c.platform, c.starts "
+APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.channel, c.ltime, c.place, c.platform, c.starts, c.fmt, c.address "
            "FROM apps a LEFT JOIN courses c ON c.id=a.course_id ")
 def get_app(aid):
     r = rows(APP_SQL + "WHERE a.id=?", (aid,)); return r[0] if r else None
@@ -227,7 +216,18 @@ def last_pay(aid):
     r = rows("SELECT * FROM payments WHERE app_id=? ORDER BY id DESC LIMIT 1", (aid,)); return r[0] if r else None
 def cards_for(course_id):
     return rows("SELECT * FROM cards WHERE course_id IN (?,0) ORDER BY course_id DESC, id", (course_id,))
+FMT_L = {"onlayn": "Onlayn", "oflayn": "Oflayn", "aralash": "Aralash (onlayn + oflayn)"}
+def norm_fmt(s):
+    n = str(s or "").lower()
+    if "aralash" in n: return "aralash"
+    if "oflayn" in n or "offlayn" in n or "offline" in n: return "oflayn"
+    return "onlayn"
+def place_of(f, ad):
+    ad = str(ad or "").strip()
+    return {"onlayn": "Onlayn", "oflayn": ad or "Oflayn", "aralash": "Onlayn + " + (ad or "Oflayn")}.get(f, "")
 def is_online(c):
+    f = str(c.get("fmt") or "")
+    if f: return f != "oflayn"
     pl = str(c.get("place") or "").lower()
     return not pl.strip() or "onlayn" in pl or "online" in pl
 def channel_of(c): return norm_link(c.get("channel")) or norm_link(CHANNEL) or ""
@@ -326,9 +326,10 @@ FLOW = [("levels", "Qaysi darajalarga mos? (masalan: TOPIK 1-2 / A1-A2)"),
         ("ltime", "Dars soati? (masalan: 19:00-20:30)"),
         ("starts", "Darslar qachondan boshlanadi? (masalan: 2027-01-05 yoki 5-yanvar; o'tkazish uchun «-»)"),
         ("reg_until", "Ro'yxatdan o'tish qaysi sanagacha? (masalan: 2027-01-03 yoki 3-yanvar; o'tkazish uchun «-»)"),
-        ("place", "Qayerda o'tiladi? (masalan: Onlayn)"),
+        ("fmt", "Dars qanday o'tadi? «Onlayn», «Oflayn» yoki «Aralash» (ham onlayn, ham oflayn) deb yozing."),
+        ("address", "Oflayn dars o'tadigan aniq manzilni yozing (shahar, ko'cha, mo'ljal)."),
         ("platform", "Qaysi platformada? (masalan: Zoom / Google Meet / Telegram)"),
-        ("info", "Kurs haqida ma'lumot yozing ✍️\nHar qatorga bittadan (Enter bilan) yoki nuqta/vergul bilan yozing, o'zim tartiblab belgilar qo'yaman.")]
+        ("info", "Kurs haqida ma'lumot yozing ✍️\nHar qatorga bittadan (Enter bilan) yozing, har qator alohida band bo'ladi. Belgisini o'zim tanlayman.")]
 
 @dp.update.outer_middleware()
 async def touch_mw(handler, event, data):
@@ -487,9 +488,13 @@ async def nc_flow(m: Message, state: FSMContext):
         if val is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-» yuboring.")
     if val == "-" and key != "info": val = ""
     if key == "info": val = fmt_info(val)
-    if i + 1 < len(FLOW):
-        await state.update_data(**{key: val, "i": i + 1}); return await m.answer(FLOW[i + 1][1])
-    d[key] = val; await state.clear(); d.pop("i", None)
+    if key == "fmt": val = norm_fmt(val)
+    d[key] = val
+    j = i + 1
+    while j < len(FLOW) and ((FLOW[j][0] == "address" and d.get("fmt") == "onlayn") or (FLOW[j][0] == "platform" and d.get("fmt") == "oflayn")): j += 1
+    if j < len(FLOW):
+        await state.update_data(**{key: val, "i": j}); return await m.answer(FLOW[j][1])
+    await state.clear(); d.pop("i", None); d["place"] = place_of(d.get("fmt"), d.get("address"))
     insert_course(d)
     await m.answer("✅ Kurs qo'shildi va o'quvchilarga ko'rinadi:\n\n" + card(d), reply_markup=adm_kb())
 
@@ -550,8 +555,12 @@ async def ef_val(m: Message, state: FSMContext):
         v = norm_link(v)
         if v is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-».")
     elif k == "info": v = fmt_info(v)
+    elif k == "fmt": v = norm_fmt(v)
     elif v == "-": v = ""
     await state.clear(); run(f"UPDATE courses SET {k}=? WHERE id=?", (v[:1500], d["i"]))
+    if k in ("fmt", "address"):
+        r = rows("SELECT fmt, address FROM courses WHERE id=?", (d["i"],))[0]
+        run("UPDATE courses SET place=? WHERE id=?", (place_of(r["fmt"], r["address"]), d["i"]))
     await m.answer("✅ Yangilandi.", reply_markup=adm_kb())
 
 # arizalar
@@ -829,6 +838,9 @@ async def api_new(r):
     v = {k: str(d.get(k, "") or "").strip()[:1500] for k in CKEYS}
     if not v["title"] or not v["grp"]: return err_("Kurs nomi va guruh kodini yozing")
     v["info"] = fmt_info(v["info"])
+    v["fmt"] = norm_fmt(v["fmt"]) if v["fmt"] else "onlayn"
+    if v["fmt"] != "onlayn" and not v["address"]: return err_("Oflayn dars o'tadigan aniq manzilni yozing")
+    v["place"] = place_of(v["fmt"], v["address"])
     if d.get("id"):
         run("UPDATE courses SET " + ",".join(f"{k}=?" for k in CKEYS) + " WHERE id=?", [v[k] for k in CKEYS] + [int(d["id"])])
     else:
