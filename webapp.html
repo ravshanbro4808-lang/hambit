@@ -4,103 +4,102 @@
 <title>Hambit Academy</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=Public+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{
- --bg:#f4efff;--card:#fff;--ink:#1c1347;--mut:#6a5f94;--line:#1c1347;--soft:#e7defd;
- --red:#ff5d6c;--yel:#ffd25a;--blue:#4a2fd8;--vio:#4a2fd8;--pink:#7b5cff;--a:#4a2fd8;--b:#7b5cff;
- --hot:#ff5d6c;--sh:#1c1347;
- --hd:"Bricolage Grotesque","Nunito",system-ui,sans-serif;--bd:"Nunito",system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#120d2b;--card:#201848;--ink:#f5f1ff;--mut:#a79ed3;--line:#0a0620;--soft:#2f2563;--sh:#0a0620}}
+:root{--bg:#f1f0eb;--card:#fdfcf9;--ink:#14213d;--mut:#5a6477;--line:#14213d;--navy:#14213d;--red:#b3262e;--sh:#14213d;
+ --hd:"Noto Serif KR",Georgia,"Times New Roman",serif;--bd:"Public Sans",system-ui,-apple-system,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--card:#15213a;--ink:#ecebe5;--mut:#9aa4ba;--line:#3b4b6d;--navy:#2a3f6e;--red:#d4474f;--sh:#050a14}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font:16px/1.5 var(--bd);font-weight:500;background:var(--bg);color:var(--ink);padding-bottom:104px;
- background-image:radial-gradient(circle at 15% -10%,rgba(123,92,255,.28),transparent 42%),radial-gradient(circle at 100% 8%,rgba(74,47,216,.18),transparent 40%);background-attachment:fixed}
-/* sarlavha */
-header{margin:14px 14px 6px;padding:0 0 16px;background:var(--card);border:2.5px solid var(--line);border-radius:22px;box-shadow:0 5px 0 var(--sh);overflow:hidden}
-.dan{height:14px;background:repeating-linear-gradient(90deg,var(--blue) 0 24px,var(--pink) 24px 48px,var(--red) 48px 72px)}
-header h1{margin:14px 18px 0;font:800 29px/1.05 var(--hd);letter-spacing:-.5px;background:linear-gradient(95deg,var(--blue),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
-header p{margin:6px 18px 0;color:var(--mut);font-size:14.5px;font-weight:700}
-main{padding:12px 14px;display:grid;gap:16px}
-/* kartalar */
-.card{background:var(--card);border:2.5px solid var(--line);border-radius:22px;box-shadow:0 5px 0 var(--sh);overflow:hidden;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*70ms)}
-@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
-.top{display:flex;align-items:center;gap:14px;padding:14px 16px;background:linear-gradient(120deg,var(--a),var(--b));color:#fff;border-bottom:2.5px solid var(--line)}
-.glyph{flex:none;width:58px;height:58px;border-radius:18px;background:rgba(255,255,255,.95);color:var(--a);border:2.5px solid var(--line);display:grid;place-items:center;font:800 28px/1 var(--hd);transform:rotate(-6deg);box-shadow:0 3px 0 var(--sh)}
-.top h3{margin:0;font:800 19px/1.15 var(--hd);text-shadow:0 1px 0 rgba(0,0,0,.18)}
-.body{padding:14px 16px 16px}
-.tag{display:inline-block;font-size:13px;font-weight:800;padding:3px 11px;border-radius:99px;background:var(--yel);color:#1c1347;border:2px solid var(--line);margin:0 6px 8px 0}
-.tag.g{background:var(--soft);color:var(--ink)}
-.row{font-size:14.5px;color:var(--mut);margin:3px 0;font-weight:700}.row b{color:var(--ink);font-weight:800}
-.desc{margin:10px 0 0;font-size:15px;color:var(--ink)}
-.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-/* tugmalar */
-button,.btn{position:relative;overflow:hidden;font:800 15.5px var(--bd);border:2.5px solid var(--line);border-radius:14px;padding:11px 18px;background:var(--a,var(--blue));color:#fff;cursor:pointer;text-decoration:none;display:inline-block;
- box-shadow:0 5px 0 var(--sh);transition:transform .12s,box-shadow .12s,filter .15s;user-select:none}
-button:hover,.btn:hover{filter:brightness(1.07)}
-button:active,.btn:active{transform:translateY(5px) scale(.97);box-shadow:0 0 0 var(--sh);filter:brightness(.88) saturate(1.3)}
-button.s{background:var(--card);color:var(--ink)}
-button.d{background:var(--red)}
-.btn{background:var(--yel);color:#1c1347}
-.main-add{width:100%;font-size:17px;padding:14px;background:linear-gradient(95deg,var(--vio),var(--pink));margin-bottom:2px}
-.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.55);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
-@keyframes rip{to{transform:scale(4);opacity:0}}
-button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-/* forma */
-input,textarea,select{width:100%;font:700 16px var(--bd);padding:12px 14px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink);margin:5px 0 12px;transition:box-shadow .15s,transform .15s}
-input:focus,textarea:focus,select:focus{outline:none;box-shadow:0 4px 0 var(--vio);transform:translateY(-2px)}
-label{font-size:14px;font-weight:800;color:var(--mut)}
+body{margin:0;font:16px/1.5 var(--bd);font-weight:500;background:var(--bg);color:var(--ink);padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+/* sarlavha: qo'sh chiziq va qizil muhr */
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:24px 18px 14px;margin:0 0 4px;border-bottom:5px double var(--line)}
+header h1{margin:0;font:900 34px/.95 var(--hd);letter-spacing:-1px}
+header p{margin:8px 0 0;color:var(--mut);font-size:14px;font-weight:700}
+.seal{flex:none;width:66px;height:66px;display:grid;place-items:center;background:var(--red);color:#fff;font:900 36px/1 var(--hd);border-radius:4px;transform:rotate(-5deg);
+ box-shadow:inset 0 0 0 4px var(--red),inset 0 0 0 6px rgba(255,255,255,.85);animation:stamp .55s .1s cubic-bezier(.3,1.3,.5,1) both}
+.seal.big{width:96px;height:96px;font-size:30px;margin:0 auto 16px}
+@keyframes stamp{0%{opacity:0;transform:rotate(-16deg) scale(2)}60%{opacity:1;transform:rotate(-4deg) scale(.93)}100%{transform:rotate(-5deg) scale(1)}}
+main{padding:20px 16px;display:grid;gap:22px}
+/* kurs: chipta shaklida */
+.tk{display:flex;background:var(--card);border:2px solid var(--line);border-radius:6px;box-shadow:5px 5px 0 var(--sh);animation:rise .35s both;animation-delay:calc(var(--i,0)*60ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.stub{flex:none;width:62px;background:var(--navy);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-radius:4px 0 0 4px}
+.tk.e .stub,.tk.new .stub{background:var(--red)}
+.tk.off{opacity:.6}.tk.off .stub{background:#6b7385}
+.stub em{font:900 22px/1 var(--hd);font-style:normal}
+.stub span{writing-mode:vertical-rl;transform:rotate(180deg);font:800 22px/1 var(--hd);letter-spacing:3px;white-space:nowrap}
+.mn{flex:1;min-width:0;padding:14px 14px 16px;border-left:2px dashed var(--line)}
+.mn h3{margin:0;font:800 20px/1.2 var(--hd)}
+.lang{margin:4px 0 10px;font-size:13px;font-weight:800;color:var(--red)}
+.ld{display:flex;align-items:flex-end;gap:6px;font-size:14.5px;margin:5px 0}
+.ld span{color:var(--mut);font-weight:700;white-space:nowrap}
+.ld i{flex:1;min-width:10px;border-bottom:2px dotted var(--line);opacity:.55;margin-bottom:5px}
+.ld b{font-weight:800;text-align:right;max-width:62%}
+.desc{margin:10px 0 0;font-size:15px}
+.acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+/* tugmalar: bosilganda pastga tushadi va qizilga aylanadi */
+button,.btn{font:800 15px var(--bd);padding:11px 16px;border:2px solid var(--line);border-radius:4px;background:var(--navy);color:#fff;cursor:pointer;text-decoration:none;display:inline-block;
+ box-shadow:4px 4px 0 var(--red);transition:transform .08s,box-shadow .08s,background .12s,color .12s;user-select:none}
+button:active,.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--red);background:var(--red);border-color:var(--red);color:#fff}
+button.s,.btn{background:var(--card);color:var(--ink);box-shadow:4px 4px 0 var(--line)}
+button.s:active,.btn:active{background:var(--navy);border-color:var(--navy);box-shadow:0 0 0 var(--line)}
+button.d{background:var(--red);border-color:var(--red);color:#fff;box-shadow:4px 4px 0 var(--line)}
+button.d:active{background:var(--navy);border-color:var(--navy);box-shadow:0 0 0 var(--line)}
+.wide{width:100%;font-size:16px;padding:14px}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+/* forma: qog'ozdagi anketa kabi */
+.sheet{background:var(--card);border:2px solid var(--line);border-radius:6px;box-shadow:5px 5px 0 var(--sh);padding:20px 18px 18px;animation:rise .35s both}
+.sheet h3{margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line);font:800 22px/1.2 var(--hd)}
+label{display:block;margin-top:12px;font-size:13px;font-weight:800;color:var(--mut)}
+input,textarea,select{width:100%;font:700 17px var(--bd);color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:8px 0 6px;margin:0}
+textarea{resize:vertical}
+select option{background:var(--card);color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:none;border-bottom-color:var(--red);box-shadow:0 2px 0 var(--red)}
 /* pastki menyu */
-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;background:var(--card);border:2.5px solid var(--line);border-radius:22px;padding:6px;box-shadow:0 5px 0 var(--sh);z-index:5}
-nav button{flex:1;background:transparent;color:var(--mut);border:2.5px solid transparent;border-radius:16px;padding:9px 2px;font-size:13.5px;box-shadow:none}
-nav button:active{transform:scale(.92);box-shadow:none}
-nav button.on{background:linear-gradient(120deg,var(--vio),var(--pink));color:#fff;border-color:var(--line);box-shadow:0 3px 0 var(--sh)}
-.empty{text-align:center;color:var(--mut);padding:36px 12px;font-weight:700}
-.empty h3{font:800 24px var(--hd);color:var(--ink);margin:6px 0}
-.ok-emoji{font-size:64px;display:inline-block;animation:bounce .9s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes bounce{0%{transform:scale(0) rotate(-30deg)}100%{transform:scale(1) rotate(0)}}
-.new{border-color:var(--red)}.new .top{background:linear-gradient(120deg,var(--red),#ff8f70)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;position:relative;background:transparent;color:var(--mut);border:0;border-radius:0;box-shadow:none;padding:15px 2px 13px;font-size:13.5px}
+nav button+button{border-left:1px solid var(--line)}
+nav button.on{background:var(--navy);color:#fff}
+nav button.on::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--red)}
+nav button:active{transform:none;box-shadow:none;background:var(--red);color:#fff;border-color:var(--line)}
+.empty{text-align:center;color:var(--mut);padding:44px 14px;font-weight:700}
+.empty h3{margin:0 0 6px;font:800 24px/1.2 var(--hd);color:var(--ink)}
 .shake{animation:shake .4s}
 @keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
-small{opacity:.85}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><div class="dan"></div><h1>Hambit Academy</h1><p>Koreys va ingliz tili · onlayn kurslar</p></header>
+<header><div><h1>Hambit<br>Academy</h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
 <script>
 const tg=Telegram.WebApp;tg.ready();tg.expand();
-try{tg.setHeaderColor&&tg.setHeaderColor("secondary_bg_color")}catch(e){}
 let admin=false,tab="courses",courses=[],apps=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const api=async(p,m="GET",b)=>{const r=await fetch(p,{method:m,headers:{"X-Init":tg.initData,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(!r.ok)throw new Error(r.status);return r.json()};
 const $=id=>document.getElementById(id);
-const col=i=>"";
-const glyph=c=>/koreys/i.test(c.lang)?"한":"Aa";
-/* tebranish (haptic) + to'lqin effekti */
+const isK=c=>/koreys/i.test(c.lang);
+const glyph=c=>isK(c)?"한":"Aa";
+/* bosilganda telefon yengil tebranadi */
 const hap=t=>{try{tg.HapticFeedback&&tg.HapticFeedback.impactOccurred(t||"light")}catch(e){}};
-document.addEventListener("pointerdown",e=>{const b=e.target.closest("button,.btn");if(!b)return;hap("light");
- const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),p=document.createElement("span");p.className="rip";
- p.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;b.appendChild(p);setTimeout(()=>p.remove(),650)});
-async function load(){try{admin=(await api("/api/me")).admin;await refresh();}catch(e){$("v").innerHTML='<div class="empty"><div class="ok-emoji">📲</div><h3>Telegram ichidan oching</h3>Ilova faqat Telegram bot orqali ishlaydi.</div>';return}nav();draw()}
+document.addEventListener("pointerdown",e=>{if(e.target.closest("button,.btn"))hap("light")});
+async function load(){try{admin=(await api("/api/me")).admin;await refresh();}catch(e){$("v").innerHTML='<div class="empty"><h3>Telegram ichidan oching</h3>Ilova faqat Telegram bot orqali ishlaydi.</div>';return}nav();draw()}
 async function refresh(){courses=await api("/api/courses"+(admin&&tab=="manage"?"?all=1":""));if(admin&&tab=="apps")apps=await api("/api/admin/apps")}
-function nav(){const t=[["courses","📚 Kurslar"]];if(admin)t.push(["manage","⚙️ Kurslar"],["apps","📥 Arizalar"],["more","👤 Admin"]);
+function nav(){const t=[["courses","📚 Kurslar"]];if(admin)t.push(["manage","⚙️ Boshqaruv"],["apps","📥 Arizalar"],["more","👤 Admin"]);
 $("nav").innerHTML=t.map(([k,l])=>`<button class="${tab==k?"on":""}" onclick="go('${k}')">${l}</button>`).join("");$("nav").style.display=t.length>1?"flex":"none"}
-async function go(k){tab=k;await refresh();nav();draw();window.scrollTo({top:0,behavior:"smooth"})}
-const info=c=>`<span class="tag">${esc(c.lang)}</span><span class="tag g">${esc(c.grp)}</span>
-<div class="row">🎯 Daraja: <b>${esc(c.levels)}</b></div><div class="row">💰 <b>${esc(c.price)}</b></div><div class="row">🕒 ${esc(c.schedule)}</div>
-<p class="desc">${esc(c.info)}</p>`;
-const top=(c,i,extra="")=>`<div class="top"><div class="glyph">${glyph(c)}</div><h3>${esc(c.title)} ${extra}</h3></div>`;
+async function go(k){tab=k;await refresh();nav();draw();window.scrollTo({top:0})}
+const ld=(a,b)=>`<div class="ld"><span>${a}</span><i></i><b>${esc(b)}</b></div>`;
+const tk=(c,i,acts,extra)=>`<div class="tk ${isK(c)?"k":"e"}${c.active?"":" off"}" style="--i:${i}"><div class="stub"><em>${glyph(c)}</em><span>${esc(c.grp)}</span></div><div class="mn"><h3>${esc(c.title)}</h3><div class="lang">${esc(c.lang)}${extra||""}</div>${ld("Daraja",c.levels)}${ld("Narx",c.price)}${ld("Jadval",c.schedule)}<p class="desc">${esc(c.info)}</p><div class="acts">${acts}</div></div></div>`;
 function draw(){const v=$("v");
-if(tab=="courses")v.innerHTML=courses.length?courses.map((c,i)=>`<div class="card" style="${col(i)};--i:${i}">${top(c,i)}<div class="body">${info(c)}<div class="acts"><button onclick="apply(${c.id})">✍️ Ro'yxatdan o'tish</button></div></div></div>`).join(""):'<div class="empty"><div class="ok-emoji">🌱</div><h3>Tez kunda</h3>Hozircha kurslar yo\'q.</div>';
-if(tab=="manage")v.innerHTML=`<button class="main-add" onclick="form()">+ Kurs qo'shish</button>`+courses.map((c,i)=>`<div class="card" style="${col(i)};--i:${i}">${top(c,i,c.active?"":"<small>(yashirin)</small>")}<div class="body">${info(c)}<div class="acts"><button class="s" onclick="tgl(${c.id})">${c.active?"🙈 Yashirish":"👁 Ko'rsatish"}</button><button class="d" onclick="del(${c.id})">🗑 O'chirish</button></div></div></div>`).join("");
-if(tab=="apps")v.innerHTML=apps.length?apps.map((a,i)=>`<div class="card ${a.status=="yangi"?"new":""}" style="${col(i+1)};--i:${i}"><div class="top"><div class="glyph">${a.status=="yangi"?"🆕":"✅"}</div><h3>${esc(a.name)}</h3></div><div class="body"><div class="row">📚 <b>${esc(a.title||"?")}</b> · ${esc(a.grp||"")}</div><div class="row">📞 ${esc(a.phone)} · ${esc(a.src)} · ${esc(a.created)}</div><div class="acts"><a class="btn" href="#" onclick="tg.openTelegramLink?tg.openTelegramLink('${esc(a.link)}'):location.href='${esc(a.link)}';return false">💬 Telegramdan yozish</a>${a.status=="yangi"?`<button class="s" onclick="done(${a.id})">Ko'rildi</button>`:""}</div></div></div>`).join(""):'<div class="empty"><div class="ok-emoji">📭</div><h3>Bo\'sh</h3>Arizalar yo\'q.</div>';
-if(tab=="more")v.innerHTML=`<div class="card" style="${col(2)}"><div class="top"><div class="glyph">👤</div><h3>Admin qo'shish</h3></div><div class="body"><label>Telegram ID raqami</label><input id="aid" inputmode="numeric" placeholder="123456789"><button onclick="addAdm()">Admin qilish</button></div></div>`}
-function apply(id){const c=courses.find(x=>x.id==id),i=courses.indexOf(c);$("v").innerHTML=`<div class="card" style="${col(i)}"><div class="top"><div class="glyph">${glyph(c)}</div><h3>${esc(c.title)}</h3></div><div class="body"><label>Ism va familiya</label><input id="n" value="${esc([tg.initDataUnsafe.user?.first_name,tg.initDataUnsafe.user?.last_name].filter(Boolean).join(" "))}"><label>Telefon raqam</label><input id="p" type="tel" placeholder="+998 90 123 45 67"><div class="acts"><button onclick="send(${id})">Yuborish</button><button class="s" onclick="draw()">Bekor qilish</button></div></div></div>`}
-function bad(){hap("heavy");const c=document.querySelector("#v .card");if(c){c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake")}}
+if(tab=="courses")v.innerHTML=courses.length?courses.map((c,i)=>tk(c,i,`<button onclick="apply(${c.id})">Ro'yxatdan o'tish</button>`)).join(""):'<div class="empty"><h3>Tez kunda</h3>Hozircha kurslar yo\'q.</div>';
+if(tab=="manage")v.innerHTML=`<button class="wide" onclick="form()">+ Kurs qo'shish</button>`+courses.map((c,i)=>tk(c,i,`<button class="s" onclick="tgl(${c.id})">${c.active?"Yashirish":"Ko'rsatish"}</button><button class="d" onclick="del(${c.id})">O'chirish</button>`,c.active?"":" · yashirin")).join("");
+if(tab=="apps")v.innerHTML=apps.length?apps.map((a,i)=>`<div class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><h3>${esc(a.name)}</h3><div class="lang">${esc(a.title||"?")} · ${esc(a.grp||"")}</div>${ld("Telefon",a.phone)}${ld("Manba",a.src)}${ld("Sana",a.created)}<div class="acts"><a class="btn" href="#" onclick="tg.openTelegramLink?tg.openTelegramLink('${esc(a.link)}'):location.href='${esc(a.link)}';return false">Telegramdan yozish</a>${a.status=="yangi"?`<button class="s" onclick="done(${a.id})">Ko'rildi</button>`:""}</div></div></div>`).join(""):'<div class="empty"><h3>Bo\'sh</h3>Arizalar yo\'q.</div>';
+if(tab=="more")v.innerHTML=`<div class="sheet"><h3>Admin qo'shish</h3><label>Telegram ID raqami</label><input id="aid" inputmode="numeric" placeholder="123456789"><div class="acts"><button onclick="addAdm()">Admin qilish</button></div></div>`}
+function apply(id){const c=courses.find(x=>x.id==id);$("v").innerHTML=`<div class="sheet"><h3>${esc(c.title)}</h3><label>Ism va familiya</label><input id="n" value="${esc([tg.initDataUnsafe.user?.first_name,tg.initDataUnsafe.user?.last_name].filter(Boolean).join(" "))}"><label>Telefon raqam</label><input id="p" type="tel" placeholder="+998 90 123 45 67"><div class="acts"><button onclick="send(${id})">Yuborish</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
+function bad(){hap("heavy");const c=document.querySelector("#v .sheet");if(c){c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake")}}
 async function send(id){const n=$("n").value.trim(),p=$("p").value.trim();if(!n||!p){bad();return tg.showAlert("Ism va telefonni to'ldiring")}
 await api("/api/apply","POST",{course_id:id,name:n,phone:p});try{tg.HapticFeedback.notificationOccurred("success")}catch(e){}
-$("v").innerHTML='<div class="empty"><div class="ok-emoji">🎉</div><h3>Ariza qabul qilindi</h3>Admin tez orada siz bilan Telegramda bog\'lanadi.</div>'}
+$("v").innerHTML='<div class="empty"><div class="seal big">접수</div><h3>Ariza qabul qilindi</h3>Admin tez orada siz bilan Telegramda bog\'lanadi.</div>'}
 function form(){const f=(i,l,t)=>`<label>${l}</label>${t?`<textarea id="${i}" rows="3"></textarea>`:`<input id="${i}">`}`;
-$("v").innerHTML=`<div class="card" style="${col(2)}"><div class="top"><div class="glyph">✨</div><h3>Yangi kurs</h3></div><div class="body">${f("t","Kurs nomi")}<label>Til</label><select id="l"><option>Koreys tili</option><option>Ingliz tili</option></select>${f("lv","Mos darajalar (TOPIK 1-2, A1-A2)")}${f("g","Guruh kodi (KB1, GB1, KBGB1...)")}${f("pr","Narxi")}${f("sc","Dars jadvali")}${f("inf","Kurs haqida ma'lumot",1)}<div class="acts"><button onclick="save()">Saqlash</button><button class="s" onclick="draw()">Bekor qilish</button></div></div></div>`}
+$("v").innerHTML=`<div class="sheet"><h3>Yangi kurs</h3>${f("t","Kurs nomi")}<label>Til</label><select id="l"><option>Koreys tili</option><option>Ingliz tili</option></select>${f("lv","Mos darajalar (TOPIK 1-2, A1-A2)")}${f("g","Guruh kodi (KB1, GB1, KBGB1...)")}${f("pr","Narxi")}${f("sc","Dars jadvali")}${f("inf","Kurs haqida ma'lumot",1)}<div class="acts"><button onclick="save()">Saqlash</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
 async function save(){const g=i=>$(i).value.trim(),b={title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),info:g("inf")};
 if(!b.title||!b.grp){bad();return tg.showAlert("Kurs nomi va guruhni yozing")}await api("/api/admin/course","POST",b);go("manage")}
 async function tgl(i){await api(`/api/admin/course/${i}/toggle`,"POST");go("manage")}

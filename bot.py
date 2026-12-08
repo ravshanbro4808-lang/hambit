@@ -151,13 +151,13 @@ async def step(m, state, key, nxt, ask):
     if not m.text: return await m.answer("Matn yozing.")
     await state.update_data(**{key: m.text}); await state.set_state(nxt); await m.answer(ask)
 @dp.message(NewCourse.levels)
-async def nc3(m: Message, s: FSMContext): await step(m, s, "levels", NewCourse.grp, "Guruh kodi? (masalan: KB1, GB1, KBGB1 — o'zingiz yozasiz)")
+async def nc3(m: Message, state: FSMContext): await step(m, state, "levels", NewCourse.grp, "Guruh kodi? (masalan: KB1, GB1, KBGB1 — o'zingiz yozasiz)")
 @dp.message(NewCourse.grp)
-async def nc4(m: Message, s: FSMContext): await step(m, s, "grp", NewCourse.price, "Narxi? (masalan: 400 000 so'm/oy)")
+async def nc4(m: Message, state: FSMContext): await step(m, state, "grp", NewCourse.price, "Narxi? (masalan: 400 000 so'm/oy)")
 @dp.message(NewCourse.price)
-async def nc5(m: Message, s: FSMContext): await step(m, s, "price", NewCourse.schedule, "Dars jadvali? (masalan: Du-Chor-Juma, 19:00)")
+async def nc5(m: Message, state: FSMContext): await step(m, state, "price", NewCourse.schedule, "Dars jadvali? (masalan: Du-Chor-Juma, 19:00)")
 @dp.message(NewCourse.schedule)
-async def nc6(m: Message, s: FSMContext): await step(m, s, "schedule", NewCourse.info, "Kurs haqida qisqacha ma'lumot yozing:")
+async def nc6(m: Message, state: FSMContext): await step(m, state, "schedule", NewCourse.info, "Kurs haqida qisqacha ma'lumot yozing:")
 
 @dp.message(NewCourse.info)
 async def nc7(m: Message, state: FSMContext):
