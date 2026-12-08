@@ -72,6 +72,9 @@ RULES = [
     (("ustoz", "o'qituvchi", "mentor", "teacher", "native"), "👨‍🏫"),
     (("bepul", "chegirma", "aksiya", "bonus", "sovg'a"), "🎁"),
     (("natija", "kafolat"), "🎯"),
+    (("tarjima", "translation"), "🌐"),
+    (("o'yin", "game", "musiqa", "qo'shiq", "kino", "film", "drama"), "🎬"),
+    (("savol", "maslahat", "konsultatsiya"), "💬"),
     (("narx", "so'm", "to'lov", "price", "usd"), "💰"),
     (("soat", "daqiqa", "davomiy", "muddat", "hafta", "oy "), "⏰"),
     (("noldan", "boshlang'ich", "boshlovchi", "beginner", "starter"), "🌱"),
@@ -188,10 +191,10 @@ def resolve_user(txt):
     return None
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
-CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "channel", "info"]
+CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "info"]
 FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"),
-          ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi oyi"), ("place", "Qayerda o'tiladi"), ("platform", "Platforma"),
-          ("channel", "Kanal havolasi"), ("info", "Kurs haqida ma'lumot")]
+          ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi sanasi"), ("place", "Qayerda o'tiladi"), ("platform", "Platforma"),
+          ("info", "Kurs haqida ma'lumot")]
 LANGS = ["Koreys tili", "Ingliz tili"]
 def insert_course(d):
     return run(f"INSERT INTO courses({','.join(CKEYS)}) VALUES({','.join('?' * len(CKEYS))})", [str(d.get(k) or "")[:1500] for k in CKEYS])
@@ -201,16 +204,18 @@ def fdd(s):
     m = re.match(r"^(\d{4})-(\d\d)-(\d\d)$", str(s or "").strip())
     return f"{int(m[3])}-{UZM[int(m[2]) - 1]} {m[1]}" if m else s
 def fdm(s):
-    m = re.match(r"^(\d{4})-(\d\d)$", str(s or "").strip())
-    return f"{cap(UZM[int(m[2]) - 1])} {m[1]} oyigacha" if m else s
+    s = str(s or "").strip()
+    m = re.match(r"^(\d{4})-(\d\d)$", s)
+    if m: return f"{cap(UZM[int(m[2]) - 1])} {m[1]} oyigacha"
+    r = fdd(s)
+    return f"{r} gacha" if r != s else s
 def kv(e, k, v): return f"{e} {k}: {E(str(v))}\n" if str(v or "").strip() else ""
 def card(c, admin=False):
     t = f"📚 <b>{E(c['title'])}</b> ({E(c['lang'])})\n"
     t += kv("🎯", "Daraja", c.get("levels")) + f"👥 Guruh kodi: <b>{E(c['grp'])}</b>\n"
     t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("📍", "Qayerda", c.get("place"))
-    t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat", fdm(c.get("reg_until")))
+    t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat oxirgi sanasi", fdm(c.get("reg_until")))
     t += kv("🖥", "Platforma", c.get("platform")) + kv("💰", "Narx", c.get("price"))
-    if admin: t += kv("📣", "Kanal", c.get("channel"))
     inf = info_html(c.get("info"))
     return t + ("\n" + inf if inf else "")
 
@@ -279,7 +284,7 @@ async def notify_payment(pid):
     for a in admin_ids():
         try: await send_payment_to(a, pid)
         except Exception: log.exception("To'lov xabari yuborilmadi (%s)", a)
-async def decide(pid, approve):
+async def decide(pid, approve, link=""):
     """To'lovni tasdiqlaydi/rad etadi va o'quvchiga xabar yuboradi. Allaqachon ko'rilgan bo'lsa None."""
     st = "tasdiqlandi" if approve else "rad etildi"
     if not run_n("UPDATE payments SET status=?, decided=CURRENT_TIMESTAMP WHERE id=? AND status='kutilmoqda'", (st, pid)): return None
@@ -288,8 +293,8 @@ async def decide(pid, approve):
         if approve:
             head = f"✅ <b>To'lovingiz tasdiqlandi!</b>\n📚 {E(p['title'] or '')} — guruh {E(p['grp'] or '')}\n"
             if is_online(p):
-                kb = join_kb(p)
-                txt = head + ("\nKanalga o'zingiz qo'shiling 👇" if kb else "\nAdmin kanal havolasini tez orada yuboradi.")
+                kb = IM(inline_keyboard=[[IB(text="📣 Kanalga qo'shilish", url=link)]]) if link else None
+                txt = head + ("\nKanalga o'zingiz qo'shiling 👇" if kb else "\nAdmin siz bilan tez orada bog'lanadi.")
             else:
                 kb = None
                 txt = head + "\nDarslar oflayn o'tadi, kanalga qo'shilish shart emas.\n" + kv("📍", "Manzil", p.get("place")) + kv("⏰", "Soat", p.get("ltime")) + kv("🚀", "Boshlanadi", fdd(p.get("starts")))
@@ -310,6 +315,7 @@ class Apply(StatesGroup): name = State(); phone = State()
 class NewCourse(StatesGroup): title = State(); lang = State(); flow = State()
 class NewAdmin(StatesGroup): who = State()
 class NewCard(StatesGroup): number = State(); holder = State()
+class ApproveLink(StatesGroup): link = State()
 class Pay(StatesGroup): shot = State()
 class EditField(StatesGroup): val = State()
 
@@ -319,10 +325,9 @@ FLOW = [("levels", "Qaysi darajalarga mos? (masalan: TOPIK 1-2 / A1-A2)"),
         ("schedule", "Dars kunlari? (masalan: Du-Chor-Juma)"),
         ("ltime", "Dars soati? (masalan: 19:00-20:30)"),
         ("starts", "Darslar qachondan boshlanadi? (masalan: 2027-01-05 yoki 5-yanvar; o'tkazish uchun «-»)"),
-        ("reg_until", "Ro'yxatdan o'tish qaysi oygacha? (masalan: 2027-01 yoki yanvar; o'tkazish uchun «-»)"),
+        ("reg_until", "Ro'yxatdan o'tish qaysi sanagacha? (masalan: 2027-01-03 yoki 3-yanvar; o'tkazish uchun «-»)"),
         ("place", "Qayerda o'tiladi? (masalan: Onlayn)"),
         ("platform", "Qaysi platformada? (masalan: Zoom / Google Meet / Telegram)"),
-        ("channel", "Kanal havolasi? To'lov tasdiqlangach o'quvchiga yuboriladi.\n(masalan: https://t.me/+abc... yoki @kanal; o'tkazib yuborish uchun «-» yozing)"),
         ("info", "Kurs haqida ma'lumot yozing ✍️\nHar qatorga bittadan (Enter bilan) yoki nuqta/vergul bilan yozing, o'zim tartiblab belgilar qo'yaman.")]
 
 @dp.update.outer_middleware()
@@ -578,9 +583,13 @@ async def pays(c: CallbackQuery):
     await c.answer()
 
 @dp.callback_query(F.data.startswith("pok:") | F.data.startswith("pno:"))
-async def pdec(c: CallbackQuery):
+async def pdec(c: CallbackQuery, state: FSMContext):
     if not is_admin(c.from_user.id): return await c.answer()
     approve = c.data.startswith("pok:")
+    if approve:
+        await state.set_state(ApproveLink.link); await state.update_data(pid=int(c.data[4:]))
+        await c.message.answer("📣 Kanal havolasini yuboring, u o'quvchiga botdan yuboriladi.\n(masalan: https://t.me/+abc... yoki @kanal)\nHavolasiz tasdiqlash uchun «-» yozing.")
+        return await c.answer()
     p = await decide(int(c.data[4:]), approve)
     if not p: return await c.answer("Bu to'lov allaqachon ko'rib chiqilgan", show_alert=True)
     await c.answer("Tasdiqlandi" if approve else "Rad etildi")
@@ -588,6 +597,15 @@ async def pdec(c: CallbackQuery):
     with contextlib.suppress(Exception):
         if c.message.photo: await c.message.edit_caption(caption=(c.message.html_text or "") + mark, reply_markup=None)
         else: await c.message.edit_text((c.message.html_text or "") + mark, reply_markup=None)
+
+@dp.message(ApproveLink.link)
+async def approve_link(m: Message, state: FSMContext):
+    if not is_admin(m.from_user.id) or not m.text: return
+    ln = norm_link(m.text)
+    if ln is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-».")
+    d = await state.get_data(); await state.clear()
+    p = await decide(d["pid"], True, ln)
+    await m.answer(("✅ Tasdiqlandi" + (" va havola o'quvchiga yuborildi." if ln else ".")) if p else "Bu to'lov allaqachon ko'rib chiqilgan.")
 
 # kartalar
 @dp.callback_query(F.data == "cards")
@@ -811,9 +829,6 @@ async def api_new(r):
     v = {k: str(d.get(k, "") or "").strip()[:1500] for k in CKEYS}
     if not v["title"] or not v["grp"]: return err_("Kurs nomi va guruh kodini yozing")
     v["info"] = fmt_info(v["info"])
-    ch = norm_link(v["channel"])
-    if ch is None: return err_("Kanal havolasi noto'g'ri. https://t.me/... yoki @kanal yozing")
-    v["channel"] = ch
     if d.get("id"):
         run("UPDATE courses SET " + ",".join(f"{k}=?" for k in CKEYS) + " WHERE id=?", [v[k] for k in CKEYS] + [int(d["id"])])
     else:
@@ -862,7 +877,12 @@ async def api_shot(r):
 async def api_pay_decide(r):
     adm(r); act = r.match_info["act"]
     if act not in ("ok", "no"): raise web.HTTPNotFound()
-    p = await decide(int(r.match_info["i"]), act == "ok")
+    link = ""
+    if act == "ok":
+        try: link = norm_link(str((await r.json()).get("link", "")))
+        except Exception: link = ""
+        if link is None: return err_("Havola noto'g'ri. https://t.me/... yoki @kanal yozing")
+    p = await decide(int(r.match_info["i"]), act == "ok", link)
     return ok_() if p else err_("Bu to'lov allaqachon ko'rib chiqilgan")
 @R.get("/api/admin/cards")
 async def api_cards(r):

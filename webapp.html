@@ -210,6 +210,30 @@ label.drop{border-radius:14px}.st{border:0;background:var(--s1)}
 nav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 8px 24px var(--sh)}
 nav button{padding:13px 2px 11px;border-radius:0}nav button+button{border-left:0}nav button.on::before{display:none}
 .toast{border:0;border-radius:14px;box-shadow:none;bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+
+/* ===== tugmalar, menyu, belgilar ===== */
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.buy .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;flex:1}
+button,.btn{min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 15px/1.15 var(--bd);border-radius:14px;padding:12px 16px;text-align:center;background:linear-gradient(180deg,#2c40a3,var(--navy));color:#fff;box-shadow:0 4px 12px var(--sh)}
+button.s,.btn{background:var(--s1);color:var(--ink);box-shadow:none}
+button.d{background:linear-gradient(180deg,#ef5a63,#d03841);color:#fff;box-shadow:0 4px 12px var(--sh)}
+button.ok{background:linear-gradient(180deg,#27a05f,#1d7a4a);color:#fff;box-shadow:0 4px 12px var(--sh)}
+button:disabled{background:var(--s1);color:var(--mut);box-shadow:none}
+button:active,.btn:active{transform:scale(.97)}
+.wide{grid-column:1/-1;width:100%}
+.acts:not(.x)>button:last-child:nth-child(odd){grid-column:1/-1}
+.buy .acts>button:last-child:nth-child(odd){grid-column:auto}
+button.cp{min-height:0;padding:5px 12px;background:rgba(255,255,255,.18);box-shadow:none}
+button.acch,button.gc{min-height:0;justify-content:flex-start;text-align:left}
+.seg button,.fl button{min-height:0}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0;padding:9px 2px 8px;background:transparent;color:var(--mut);box-shadow:none;font:700 11.5px/1.1 var(--bd)}
+nav button i{font-style:normal;font-size:20px;line-height:1}
+nav button.on{background:var(--s1);color:var(--navy)}
+@media(prefers-color-scheme:dark){nav button.on{color:#fff}}
+.bdg{top:3px}
+.ie{width:42px;height:42px;font-size:23px;border-radius:14px;box-shadow:0 3px 8px var(--sh)}
+.il:nth-child(5n+1) .ie{background:#e3ecff}.il:nth-child(5n+2) .ie{background:#ffe6e3}.il:nth-child(5n+3) .ie{background:#e2f6ea}.il:nth-child(5n+4) .ie{background:#fff1d6}.il:nth-child(5n) .ie{background:#efe6ff}
+.it{padding-top:10px;font-weight:700}
 </style></head><body>
 <header><div><h1>Hambit<br>Academy</h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
@@ -241,6 +265,8 @@ const UM=["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr
 const fDate=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");return m?`${+m[3]}-${UM[+m[2]-1]} ${m[1]}`:s};
 const fMon=s=>{const m=/^(\d{4})-(\d\d)$/.exec(s||"");return m?`${cap(UM[+m[2]-1])} ${m[1]} oyigacha`:s};
 const isOn=p=>!String(p||"").trim()||/onlayn|online/i.test(p);
+const fReg=s=>/^\d{4}-\d\d-\d\d$/.test(s||"")?fDate(s)+" gacha":fMon(s);
+const nl=l=>{const i=l.indexOf(" ");return `<i>${l.slice(0,i)}</i><span>${l.slice(i+1)}</span>`};
 const isK=c=>/koreys/i.test(c.lang);
 const glyph=c=>isK(c)?"한":"Aa";
 const fmtP=s=>{s=String(s??"").trim();if(/^\d[\d\s]*$/.test(s))s=s.replace(/\s/g,"")+" so'm";return s.replace(/\d{4,}/g,n=>n.replace(/\B(?=(\d{3})+(?!\d))/g," "))};
@@ -260,7 +286,7 @@ function acc(c){
 function facts(c){
   const L=[];
   if(c.schedule&&c.schedule.trim())L.push({e:"🗓",k:"Dars kunlari",v:`<div class="chips">${chips(c.schedule)}</div>`,w:1});
-  [["🚀","Boshlanadi",fDate(c.starts)],["📝","Ro'yxat",fMon(c.reg_until)],["⏰","Dars soati",c.ltime],["📍","Qayerda",c.place],["🖥","Platforma",c.platform]].forEach(([e,k,v])=>{if(v&&String(v).trim())L.push({e,k,v:esc(v),w:0})});
+  [["🚀","Boshlanadi",fDate(c.starts)],["📝","Ro'yxat oxirgi sanasi",fReg(c.reg_until)],["⏰","Dars soati",c.ltime],["📍","Qayerda",c.place],["🖥","Platforma",c.platform]].forEach(([e,k,v])=>{if(v&&String(v).trim())L.push({e,k,v:esc(v),w:0})});
   if(!L.length)return"";
   const nw=L.filter(x=>!x.w),lastNW=nw.length%2?nw[nw.length-1]:null;
   return `<div class="facts">`+L.map(x=>`<div class="fact${x.w||x===lastNW?" w":""}"><div class="fk"><i>${x.e}</i>${x.k}</div><div class="fv">${x.v}</div></div>`).join("")+`</div>`;
@@ -273,7 +299,6 @@ ${kv("Daraja",c.levels)}
 ${acc(c)}
 <button class="gc" data-act="copy" data-v="${esc(c.grp)}" aria-label="Guruh kodini nusxalash"><span>Guruh kodi</span><b>${esc(c.grp)}</b><small>nusxalash</small></button>
 ${facts(c)}
-${admin?kv("Kanal",c.channel||"yozilmagan"):""}
 <div class="buy">${c.price?`<div class="price"><span>Narx</span><b>${esc(fmtP(c.price))}</b></div>`:""}<div class="acts">${acts}</div></div></div></article>`;
 }
 function bank(k,o){o=o||{};
@@ -340,6 +365,9 @@ ${a.cards.length?a.cards.map(k=>bank(k,{pick:1,sel:v.card==k.id})).join("")+(a.c
 paid:v=>`<div class="sheet" style="text-align:center"><div class="seal big wait">검토</div><h3 style="border:0">Chek yuborildi</h3>
 <p class="hint" style="font-size:14px">Admin to'lovingizni tekshiradi. Tasdiqlangach sizga Telegramda xabar keladi va shu yerda kanalga qo'shilish tugmasi chiqadi.</p>
 <div class="acts" style="justify-content:center"><button data-act="tomy">Arizalarim</button></div></div>`,
+approve:v=>`<div class="sheet"><h3>To'lovni tasdiqlash</h3><div class="hint" style="font-size:14px">Kanal havolasini yozsangiz, u o'quvchiga bot orqali shaxsiy chatiga yuboriladi. Xohlamasangiz, havolasiz tasdiqlang.</div>
+<label for="lk">Kanal havolasi</label><input id="lk" placeholder="https://t.me/+... yoki @kanal" autocomplete="off">
+<div class="acts"><button class="ok" data-act="pdok">✅ Tasdiqlash va yuborish</button><button class="s" data-act="pdok" data-n="1">Havolasiz tasdiqlash</button><button class="s" data-act="vback">Orqaga</button></div></div>`,
 cform:v=>{const c=v.c||{},f=(id,l,val,ph,ta)=>`<label for="${id}">${l}</label>${ta?`<textarea id="${id}" rows="4" placeholder="${ph||""}">${esc(val)}</textarea>`:`<input id="${id}" value="${esc(val)}" placeholder="${ph||""}" autocomplete="off">`}`;
   return `<div class="sheet"><h3>${c.id?"Kursni tahrirlash":"Yangi kurs"}</h3>
 ${f("t","Kurs nomi",c.title,"Korean 1.0")}
@@ -350,11 +378,9 @@ ${f("pr","Narxi",c.price,"400 000 so'm/oy")}
 ${f("sc","Dars kunlari",c.schedule,"Du / Chor / Juma")}
 ${f("tm","Dars soati",c.ltime,"19:00-20:30")}
 <label for="sd">Darslar boshlanadigan sana</label><input id="sd" type="date" value="${esc(c.starts||"")}">
-<label for="rm">Ro'yxatdan o'tish qaysi oygacha</label><input id="rm" type="month" value="${esc(c.reg_until||"")}">
+<label for="rm">Ro'yxatdan o'tish qaysi sanagacha</label><input id="rm" type="date" value="${esc(c.reg_until||"")}">
 ${f("pl","Qayerda o'tiladi",c.id?c.place:"Onlayn","Onlayn")}
 ${f("pf","Platforma",c.platform,"Zoom, Google Meet yoki Telegram")}
-${f("ch","Kanal havolasi",c.channel,"https://t.me/... yoki @kanal")}
-<div class="hint">To'lov tasdiqlangach o'quvchiga shu havola yuboriladi.</div>
 ${f("inf","Kurs haqida ma'lumot",c.info,"Har qatorga bittadan yozing yoki oddiy matn yozing",1)}
 <div class="hint">O'zi tartiblab, mos belgilar qo'yadi.</div><div id="pv" class="pv"></div>
 <div class="acts"><button data-act="csave">Saqlash</button><button class="s" data-act="vback">Bekor qilish</button></div></div>`}
@@ -364,7 +390,7 @@ ${f("inf","Kurs haqida ma'lumot",c.info,"Har qatorga bittadan yozing yoki oddiy 
 function nav(){
   const t=[["courses","📚 Kurslar"]];
   if(S.admin)t.push(["apps","📥 Arizalar",S.counts.apps],["pays","💳 To'lovlar",S.counts.pays],["manage","⚙️ Boshqaruv"]);else t.push(["my","📋 Arizalarim"]);
-  $("nav").innerHTML=t.map(([k,l,n])=>`<button class="${S.tab==k&&!S.view?"on":""}" data-act="go" data-k="${k}">${l}${n?`<span class="bdg">${n}</span>`:""}</button>`).join("");
+  $("nav").innerHTML=t.map(([k,l,n])=>`<button class="${S.tab==k&&!S.view?"on":""}" data-act="go" data-k="${k}">${nl(l)}${n?`<span class="bdg">${n}</span>`:""}</button>`).join("");
 }
 function render(){
   nav();
@@ -432,13 +458,15 @@ seen:async d=>{await api(`/api/admin/app/${d.id}/done`,"POST");await go("apps")}
 appdel:async d=>{if(!await ask("Ariza o'chirilsinmi? Unga tegishli to'lovlar ham o'chadi."))return;await api("/api/admin/app/"+d.id,"DELETE");await go("apps")},
 payf:d=>{S.payF=d.f;return go("pays")},
 pdec:async d=>{
-  if(!await ask(d.a=="ok"?"To'lovni tasdiqlaysizmi? O'quvchiga kanal havolasi yuboriladi.":"To'lovni rad etasizmi? O'quvchi qayta yuborishi mumkin."))return;
-  await api(`/api/admin/pay/${d.id}/${d.a}`,"POST");toast(d.a=="ok"?"Tasdiqlandi ✓":"Rad etildi","ok");hapN("success");await go("pays");
+  if(d.a=="ok"){S.view={t:"approve",id:d.id};render();window.scrollTo({top:0});return}
+  if(!await ask("To'lovni rad etasizmi? O'quvchi qayta yuborishi mumkin."))return;
+  await api(`/api/admin/pay/${d.id}/no`,"POST");toast("Rad etildi","ok");hapN("success");await go("pays");
 },
+pdok:async d=>{const lk=d.n?"":$("lk").value.trim();await api(`/api/admin/pay/${S.view.id}/ok`,"POST",{link:lk});toast(lk?"Tasdiqlandi, havola yuborildi ✓":"Tasdiqlandi ✓","ok");hapN("success");await go("pays")},
 cnew:()=>{S.view={t:"cform",c:null};render();window.scrollTo({top:0})},
 cedit:d=>{S.view={t:"cform",c:S.courses.find(x=>x.id==d.id)};render();window.scrollTo({top:0})},
 csave:async()=>{
-  const g=i=>$(i).value.trim(),b={id:S.view.c&&S.view.c.id,title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),ltime:g("tm"),starts:g("sd"),reg_until:g("rm"),place:g("pl"),platform:g("pf"),channel:g("ch"),info:g("inf")};
+  const g=i=>$(i).value.trim(),b={id:S.view.c&&S.view.c.id,title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),ltime:g("tm"),starts:g("sd"),reg_until:g("rm"),place:g("pl"),platform:g("pf"),info:g("inf")};
   if(!b.title||!b.grp){bad();return toast("Kurs nomi va guruh kodini yozing","err")}
   await api("/api/admin/course","POST",b);hapN("success");toast("Saqlandi ✓","ok");await go("manage","courses");
 },
