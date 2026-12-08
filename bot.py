@@ -214,7 +214,7 @@ def card(c, admin=False):
     inf = info_html(c.get("info"))
     return t + ("\n" + inf if inf else "")
 
-APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.channel, c.ltime, c.place, c.platform "
+APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.channel, c.ltime, c.place, c.platform, c.starts "
            "FROM apps a LEFT JOIN courses c ON c.id=a.course_id ")
 def get_app(aid):
     r = rows(APP_SQL + "WHERE a.id=?", (aid,)); return r[0] if r else None
@@ -222,6 +222,9 @@ def last_pay(aid):
     r = rows("SELECT * FROM payments WHERE app_id=? ORDER BY id DESC LIMIT 1", (aid,)); return r[0] if r else None
 def cards_for(course_id):
     return rows("SELECT * FROM cards WHERE course_id IN (?,0) ORDER BY course_id DESC, id", (course_id,))
+def is_online(c):
+    pl = str(c.get("place") or "").lower()
+    return not pl.strip() or "onlayn" in pl or "online" in pl
 def channel_of(c): return norm_link(c.get("channel")) or norm_link(CHANNEL) or ""
 PAY_LABEL = {None: "To'lov qilinmagan", "kutilmoqda": "Tekshirilmoqda", "tasdiqlandi": "Tasdiqlangan", "rad etildi": "Rad etilgan"}
 PAY_ICON = {None: "⚪️", "kutilmoqda": "⏳", "tasdiqlandi": "✅", "rad etildi": "❌"}
@@ -283,9 +286,13 @@ async def decide(pid, approve):
     p = pay_full(pid)
     try:
         if approve:
-            kb = join_kb(p)
-            txt = (f"✅ <b>To'lovingiz tasdiqlandi!</b>\n📚 {E(p['title'] or '')} — guruh {E(p['grp'] or '')}\n\n"
-                   + ("Kanalga o'zingiz qo'shiling 👇" if kb else "Admin guruh havolasini tez orada yuboradi."))
+            head = f"✅ <b>To'lovingiz tasdiqlandi!</b>\n📚 {E(p['title'] or '')} — guruh {E(p['grp'] or '')}\n"
+            if is_online(p):
+                kb = join_kb(p)
+                txt = head + ("\nKanalga o'zingiz qo'shiling 👇" if kb else "\nAdmin kanal havolasini tez orada yuboradi.")
+            else:
+                kb = None
+                txt = head + "\nDarslar oflayn o'tadi, kanalga qo'shilish shart emas.\n" + kv("📍", "Manzil", p.get("place")) + kv("⏰", "Soat", p.get("ltime")) + kv("🚀", "Boshlanadi", fdd(p.get("starts")))
             await bot.send_message(p["tg_id"], txt, reply_markup=kb)
         else:
             await bot.send_message(p["tg_id"], "❌ <b>To'lovingiz tasdiqlanmadi.</b>\nChek aniq ko'rinmagan yoki summa mos kelmagan bo'lishi mumkin. "
@@ -388,8 +395,9 @@ async def my(c: CallbackQuery):
     for r in rs:
         p = last_pay(r["id"]); st = p["status"] if p else None
         txt = (f"📚 <b>{E(r['title'] or '?')}</b>\n👥 Guruh kodi: <b>{E(r['grp'] or '')}</b>\n🕒 {fdate(r['created'])}\n"
-               f"{PAY_ICON[st]} To'lov: {PAY_LABEL[st]}")
-        kb = pay_kb(r["id"]) if st in (None, "rad etildi") else (join_kb(r) if st == "tasdiqlandi" else None)
+               f"{PAY_ICON[st]} To'lov: {PAY_LABEL[st]}"
+               + ("\nKanal havolasi tasdiqlanganda sizga alohida xabarda yuborilgan." if st == "tasdiqlandi" and is_online(r) else ""))
+        kb = pay_kb(r["id"]) if st in (None, "rad etildi") else None
         await c.message.answer(txt, reply_markup=kb)
     await c.answer()
 
@@ -771,7 +779,7 @@ async def api_my(r):
     u = auth(r); out = []
     for x in rows(APP_SQL + "WHERE a.tg_id=? ORDER BY a.id DESC LIMIT 30", (u["id"],)):
         p = last_pay(x["id"]); st = p["status"] if p else None
-        ch = channel_of(x) if st == "tasdiqlandi" else ""
+        ch = ""
         out.append({"id": x["id"], "title": x["title"], "grp": x["grp"], "price": x["price"], "created": fdate(x["created"]),
                     "ltime": x["ltime"], "place": x["place"], "platform": x["platform"], "pay": st, "channel": ch,
                     "cards": [{"id": k["id"], "number": k["number"], "holder": k["holder"]} for k in cards_for(x["course_id"])] if st in (None, "rad etildi") else []})

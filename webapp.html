@@ -240,6 +240,7 @@ const cap=s=>{s=String(s||"");return s.charAt(0).toUpperCase()+s.slice(1)};
 const UM=["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
 const fDate=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");return m?`${+m[3]}-${UM[+m[2]-1]} ${m[1]}`:s};
 const fMon=s=>{const m=/^(\d{4})-(\d\d)$/.exec(s||"");return m?`${cap(UM[+m[2]-1])} ${m[1]} oyigacha`:s};
+const isOn=p=>!String(p||"").trim()||/onlayn|online/i.test(p);
 const isK=c=>/koreys/i.test(c.lang);
 const glyph=c=>isK(c)?"한":"Aa";
 const fmtP=s=>{s=String(s??"").trim();if(/^\d[\d\s]*$/.test(s))s=s.replace(/\s/g,"")+" so'm";return s.replace(/\d{4,}/g,n=>n.replace(/\B(?=(\d{3})+(?!\d))/g," "))};
@@ -292,7 +293,7 @@ courses:()=>S.courses.length?S.courses.map((c,i)=>tk(c,i,`<button data-act="appl
 my:()=>S.my.length?S.my.map((a,i)=>{
   const act=a.pay==null||a.pay=="rad etildi"?`<button data-act="pay" data-id="${a.id}">💳 ${a.pay?"Qayta to'lov qilish":"To'lov qilish"}</button>`
     :a.pay=="kutilmoqda"?`<button disabled>⏳ Tekshirilmoqda</button>`
-    :a.channel?`<button class="ok" data-act="join" data-u="${esc(a.channel)}">📣 Kanalga qo'shilish</button>`:`<div class="hint">Admin tez orada kanal havolasini yuboradi.</div>`;
+    :`<div class="hint">✅ To'lov tasdiqlangan. ${isOn(a.place)?"Kanal havolasi Telegram chatingizga (bot orqali) yuborilgan.":"Darslar oflayn o'tadi, kanal kerak emas."}</div>`;
   return `<article class="tk k" style="--i:${i}"><div class="stub"><em>${a.pay=="tasdiqlandi"?"✓":"…"}</em><span>${esc(a.grp)}</span></div><div class="mn"><h3>${esc(a.title||"Kurs")}</h3>${steps(a)}${kv("Sana",a.created)}${kv("Soat",a.ltime)}${kv("Qayerda",a.place)}${kv("Platforma",a.platform)}${kv("Narx",a.price?fmtP(a.price):"")}<div class="acts">${act}</div></div></article>`}).join(""):empty("Ariza yo'q","Kursni tanlab, ro'yxatdan o'ting."),
 apps:()=>S.apps.length?S.apps.map((a,i)=>`<article class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><h3>${esc(a.name)}</h3><div class="tags"><span class="tag lg">${esc(a.title||"?")}</span>${chipPay(a.pay)}</div>
 ${kv("Sana",a.created)}${kv("Guruh",a.grp)}${kv("Telefon",`<a href="tel:${esc(String(a.phone).replace(/[^\d+]/g,""))}">${esc(a.phone)}</a>`,1)}${kv("Telegram",tgName(a),1)}${kv("Manba",cap(a.src))}
