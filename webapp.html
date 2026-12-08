@@ -6,11 +6,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=Public+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f1f0eb;--card:#fdfcf9;--ink:#14213d;--mut:#5a6477;--line:#14213d;--navy:#14213d;--red:#b3262e;--sh:#14213d;
+:root{--bg:#f1f0eb;--card:#fdfcf9;--ink:#14213d;--mut:#5a6477;--line:#14213d;--navy:#14213d;--red:#b3262e;--sh:#14213d;--rule:rgba(20,33,61,.055);--s1:#e4e8f3;--s2:#f6e3e4;
  --hd:"Noto Serif KR",Georgia,"Times New Roman",serif;--bd:"Public Sans",system-ui,-apple-system,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--card:#15213a;--ink:#ecebe5;--mut:#9aa4ba;--line:#3b4b6d;--navy:#2a3f6e;--red:#d4474f;--sh:#050a14}}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--card:#15213a;--ink:#ecebe5;--mut:#9aa4ba;--line:#3b4b6d;--navy:#2a3f6e;--red:#d4474f;--sh:#050a14;--rule:rgba(255,255,255,.04);--s1:#22335a;--s2:#4a2a33}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font:16px/1.5 var(--bd);font-weight:500;background:var(--bg);color:var(--ink);padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+html{overflow-x:hidden}
+body{margin:0;font:16px/1.5 var(--bd);font-weight:500;background:var(--bg) repeating-linear-gradient(to bottom,transparent 0 31px,var(--rule) 31px 32px);color:var(--ink);overflow-x:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 /* sarlavha: qo'sh chiziq va qizil muhr */
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:24px 18px 14px;margin:0 0 4px;border-bottom:5px double var(--line)}
 header h1{margin:0;font:900 34px/.95 var(--hd);letter-spacing:-1px}
@@ -19,7 +20,7 @@ header p{margin:8px 0 0;color:var(--mut);font-size:14px;font-weight:700}
  box-shadow:inset 0 0 0 4px var(--red),inset 0 0 0 6px rgba(255,255,255,.85);animation:stamp .55s .1s cubic-bezier(.3,1.3,.5,1) both}
 .seal.big{width:96px;height:96px;font-size:30px;margin:0 auto 16px}
 @keyframes stamp{0%{opacity:0;transform:rotate(-16deg) scale(2)}60%{opacity:1;transform:rotate(-4deg) scale(.93)}100%{transform:rotate(-5deg) scale(1)}}
-main{padding:20px 16px;display:grid;gap:22px}
+main{padding:20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 /* kurs: chipta shaklida */
 .tk{display:flex;background:var(--card);border:2px solid var(--line);border-radius:6px;box-shadow:5px 5px 0 var(--sh);animation:rise .35s both;animation-delay:calc(var(--i,0)*60ms)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -34,8 +35,20 @@ main{padding:20px 16px;display:grid;gap:22px}
 .ld{display:flex;align-items:flex-end;gap:6px;font-size:14.5px;margin:5px 0}
 .ld span{color:var(--mut);font-weight:700;white-space:nowrap}
 .ld i{flex:1;min-width:10px;border-bottom:2px dotted var(--line);opacity:.55;margin-bottom:5px}
-.ld b{font-weight:800;text-align:right;max-width:62%}
-.desc{margin:10px 0 0;font-size:15px}
+.ld b{font:800 17px/1.25 var(--hd);text-align:right;max-width:62%}
+.sc{margin:8px 0 2px}.sc>span{color:var(--mut);font-weight:700;font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{border:2px solid var(--line);border-radius:3px;padding:1px 10px;font:800 13.5px var(--bd);background:var(--card)}
+.ih{margin:16px 0 6px;padding-top:12px;border-top:2px dashed var(--line);font:800 13px var(--hd);color:var(--red)}
+.inf{display:grid;gap:9px}
+.il{display:flex;gap:11px;align-items:flex-start}
+.ie{flex:none;width:34px;height:34px;display:grid;place-items:center;font-size:18px;line-height:1;border:2px solid var(--line);border-radius:8px;box-shadow:2px 2px 0 var(--line);transform:rotate(-4deg);background:var(--s1)}
+.il:nth-child(even) .ie{transform:rotate(3deg);background:var(--s2)}
+.it{font-weight:600;line-height:1.35;padding-top:5px;min-width:0;overflow-wrap:anywhere}
+.hint{margin:6px 0 4px;font-size:12.5px;font-weight:600;color:var(--mut)}
+.pv{margin-top:12px;padding:12px;border:2px dashed var(--line);border-radius:6px}
+.pv:empty{display:none}
+.pvh{margin-bottom:10px;font:800 13px var(--hd);color:var(--red)}
 .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
 /* tugmalar: bosilganda pastga tushadi va qizilga aylanadi */
 button,.btn{font:800 15px var(--bd);padding:11px 16px;border:2px solid var(--line);border-radius:4px;background:var(--navy);color:#fff;cursor:pointer;text-decoration:none;display:inline-block;
@@ -86,20 +99,26 @@ async function refresh(){courses=await api("/api/courses"+(admin&&tab=="manage"?
 function nav(){const t=[["courses","📚 Kurslar"]];if(admin)t.push(["manage","⚙️ Boshqaruv"],["apps","📥 Arizalar"],["more","👤 Admin"]);
 $("nav").innerHTML=t.map(([k,l])=>`<button class="${tab==k?"on":""}" onclick="go('${k}')">${l}</button>`).join("");$("nav").style.display=t.length>1?"flex":"none"}
 async function go(k){tab=k;await refresh();nav();draw();window.scrollTo({top:0})}
+const fmtP=s=>{s=String(s??"").trim();if(/^\d[\d\s]*$/.test(s))s=s.replace(/\s/g,"")+" so'm";return s.replace(/\d{4,}/g,n=>n.replace(/\B(?=(\d{3})+(?!\d))/g," "))};
+const chips=s=>String(s??"").split(/[\/,;|]+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join("");
+const rows_=L=>L.map(([e,t])=>`<div class="il"><span class="ie">${esc(e)}</span><span class="it">${esc(t)}</span></div>`).join("");
+const lines=c=>c.lines&&c.lines.length?c.lines:(c.info?[["✅",c.info]]:[]);
 const ld=(a,b)=>`<div class="ld"><span>${a}</span><i></i><b>${esc(b)}</b></div>`;
-const tk=(c,i,acts,extra)=>`<div class="tk ${isK(c)?"k":"e"}${c.active?"":" off"}" style="--i:${i}"><div class="stub"><em>${glyph(c)}</em><span>${esc(c.grp)}</span></div><div class="mn"><h3>${esc(c.title)}</h3><div class="lang">${esc(c.lang)}${extra||""}</div>${ld("Daraja",c.levels)}${ld("Narx",c.price)}${ld("Jadval",c.schedule)}<p class="desc">${esc(c.info)}</p><div class="acts">${acts}</div></div></div>`;
+const tk=(c,i,acts,extra)=>`<div class="tk ${isK(c)?"k":"e"}${c.active?"":" off"}" style="--i:${i}"><div class="stub"><em>${glyph(c)}</em><span>${esc(c.grp)}</span></div><div class="mn"><h3>${esc(c.title)}</h3><div class="lang">${esc(c.lang)}${extra||""}</div>${ld("Daraja",c.levels)}${ld("Narx",fmtP(c.price))}<div class="sc"><span>Jadval</span><div class="chips">${chips(c.schedule)}</div></div>${lines(c).length?`<div class="ih">Kursda nima bor</div><div class="inf">${rows_(lines(c))}</div>`:""}<div class="acts">${acts}</div></div></div>`;
 function draw(){const v=$("v");
 if(tab=="courses")v.innerHTML=courses.length?courses.map((c,i)=>tk(c,i,`<button onclick="apply(${c.id})">Ro'yxatdan o'tish</button>`)).join(""):'<div class="empty"><h3>Tez kunda</h3>Hozircha kurslar yo\'q.</div>';
-if(tab=="manage")v.innerHTML=`<button class="wide" onclick="form()">+ Kurs qo'shish</button>`+courses.map((c,i)=>tk(c,i,`<button class="s" onclick="tgl(${c.id})">${c.active?"Yashirish":"Ko'rsatish"}</button><button class="d" onclick="del(${c.id})">O'chirish</button>`,c.active?"":" · yashirin")).join("");
+if(tab=="manage")v.innerHTML=`<button class="wide" onclick="newCourse()">+ Kurs qo'shish</button>`+courses.map((c,i)=>tk(c,i,`<button class="s" onclick="tgl(${c.id})">${c.active?"Yashirish":"Ko'rsatish"}</button><button class="d" onclick="del(${c.id})">O'chirish</button>`,c.active?"":" · yashirin")).join("");
 if(tab=="apps")v.innerHTML=apps.length?apps.map((a,i)=>`<div class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><h3>${esc(a.name)}</h3><div class="lang">${esc(a.title||"?")} · ${esc(a.grp||"")}</div>${ld("Telefon",a.phone)}${ld("Manba",a.src)}${ld("Sana",a.created)}<div class="acts"><a class="btn" href="#" onclick="tg.openTelegramLink?tg.openTelegramLink('${esc(a.link)}'):location.href='${esc(a.link)}';return false">Telegramdan yozish</a>${a.status=="yangi"?`<button class="s" onclick="done(${a.id})">Ko'rildi</button>`:""}</div></div></div>`).join(""):'<div class="empty"><h3>Bo\'sh</h3>Arizalar yo\'q.</div>';
 if(tab=="more")v.innerHTML=`<div class="sheet"><h3>Admin qo'shish</h3><label>Telegram ID raqami</label><input id="aid" inputmode="numeric" placeholder="123456789"><div class="acts"><button onclick="addAdm()">Admin qilish</button></div></div>`}
 function apply(id){const c=courses.find(x=>x.id==id);$("v").innerHTML=`<div class="sheet"><h3>${esc(c.title)}</h3><label>Ism va familiya</label><input id="n" value="${esc([tg.initDataUnsafe.user?.first_name,tg.initDataUnsafe.user?.last_name].filter(Boolean).join(" "))}"><label>Telefon raqam</label><input id="p" type="tel" placeholder="+998 90 123 45 67"><div class="acts"><button onclick="send(${id})">Yuborish</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
+let pt;function prev(){clearTimeout(pt);pt=setTimeout(async()=>{const t=$("inf").value;if(!t.trim()){$("pv").innerHTML="";return}
+try{const r=await api("/api/admin/preview","POST",{info:t});$("pv").innerHTML='<div class="pvh">Shunday ko\'rinadi:</div>'+rows_(r.lines)}catch(e){}},350)}
 function bad(){hap("heavy");const c=document.querySelector("#v .sheet");if(c){c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake")}}
 async function send(id){const n=$("n").value.trim(),p=$("p").value.trim();if(!n||!p){bad();return tg.showAlert("Ism va telefonni to'ldiring")}
 await api("/api/apply","POST",{course_id:id,name:n,phone:p});try{tg.HapticFeedback.notificationOccurred("success")}catch(e){}
 $("v").innerHTML='<div class="empty"><div class="seal big">접수</div><h3>Ariza qabul qilindi</h3>Admin tez orada siz bilan Telegramda bog\'lanadi.</div>'}
-function form(){const f=(i,l,t)=>`<label>${l}</label>${t?`<textarea id="${i}" rows="3"></textarea>`:`<input id="${i}">`}`;
-$("v").innerHTML=`<div class="sheet"><h3>Yangi kurs</h3>${f("t","Kurs nomi")}<label>Til</label><select id="l"><option>Koreys tili</option><option>Ingliz tili</option></select>${f("lv","Mos darajalar (TOPIK 1-2, A1-A2)")}${f("g","Guruh kodi (KB1, GB1, KBGB1...)")}${f("pr","Narxi")}${f("sc","Dars jadvali")}${f("inf","Kurs haqida ma'lumot",1)}<div class="acts"><button onclick="save()">Saqlash</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
+function newCourse(){const f=(i,l,t)=>`<label>${l}</label>${t?`<textarea id="${i}" rows="4" ${i=="inf"?'oninput="prev()"':""}></textarea>`:`<input id="${i}">`}`;
+$("v").innerHTML=`<div class="sheet"><h3>Yangi kurs</h3>${f("t","Kurs nomi")}<label>Til</label><select id="l"><option>Koreys tili</option><option>Ingliz tili</option></select>${f("lv","Mos darajalar (TOPIK 1-2, A1-A2)")}${f("g","Guruh kodi (KB1, GB1, KBGB1...)")}${f("pr","Narxi")}${f("sc","Dars jadvali")}${f("inf","Kurs haqida ma'lumot",1)}<div class="hint">Har qatorga bittadan yozing yoki oddiy matn yozing: o'zi tartiblab, belgilar qo'yadi.</div><div id="pv" class="pv inf"></div><div class="acts"><button onclick="save()">Saqlash</button><button class="s" onclick="draw()">Bekor qilish</button></div></div>`}
 async function save(){const g=i=>$(i).value.trim(),b={title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),info:g("inf")};
 if(!b.title||!b.grp){bad();return tg.showAlert("Kurs nomi va guruhni yozing")}await api("/api/admin/course","POST",b);go("manage")}
 async function tgl(i){await api(`/api/admin/course/${i}/toggle`,"POST");go("manage")}

@@ -1,12 +1,12 @@
-import os, json, hmac, hashlib, sqlite3, asyncio, html, logging, contextlib
+import os, re, json, hmac, hashlib, sqlite3, asyncio, html, logging, contextlib
 from urllib.parse import parse_qsl
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandStart, Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import (ErrorEvent, Message, CallbackQuery, ReplyKeyboardMarkup, KeyboardButton,
+from aiogram.types import (ErrorEvent, FSInputFile, MenuButtonWebApp, Message, CallbackQuery, ReplyKeyboardMarkup, KeyboardButton,
     ReplyKeyboardRemove, InlineKeyboardMarkup as IM, InlineKeyboardButton as IB, WebAppInfo)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -19,11 +19,84 @@ def env(k, d=""):
 TOKEN = env("BOT_TOKEN")
 BASE = env("WEBAPP_URL").rstrip("/")   # masalan https://xxx.up.railway.app
 SUPER = int(env("SUPER_ADMIN_ID", "0") or 0)
-DB = env("DB_PATH", "academy.db")
+VOL = env("RAILWAY_VOLUME_MOUNT_PATH")          # Volume ulangan bo'lsa Railway o'zi beradi
+DB = env("DB_PATH") or (os.path.join(VOL, "academy.db") if VOL else "academy.db")
 PORT = int(env("PORT", "8080"))
 bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
 dp = Dispatcher()
 E = html.escape
+
+# ---------- Ma'lumotni avtomatik tartiblash ----------
+EMO = re.compile(r"^([\u2190-\u2BFF\U0001F000-\U0001FAFF\uFE0F\u200D]+)\s*(.*)$", re.S)
+RULES = [
+    (("topik", "imtihon", "test", "exam", "ielts", "toefl"), "📝"),
+    (("sertifikat", "diplom", "certificate"), "🎓"),
+    (("grammatika", "grammar", "qoida"), "✏️"),
+    (("gapir", "suhbat", "speaking", "so'zlash", "muloqot", "talaffuz"), "🗣"),
+    (("so'z", "lug'at", "lugat", "vocab"), "🔤"),
+    (("tinglash", "listening", "audio", "eshit"), "🎧"),
+    (("yozish", "writing", "insho"), "✍️"),
+    (("o'qish", "reading", "kitob", "darslik"), "📖"),
+    (("vazifa", "mashq", "topshiriq", "homework"), "🏠"),
+    (("video", "yozuv", "zoom", "onlayn", "online"), "💻"),
+    (("telegram", "guruh", "chat", "jamoa"), "👥"),
+    (("ustoz", "o'qituvchi", "mentor", "teacher", "native"), "👨‍🏫"),
+    (("bepul", "chegirma", "aksiya", "bonus", "sovg'a"), "🎁"),
+    (("natija", "kafolat"), "🎯"),
+    (("narx", "so'm", "to'lov", "price", "usd"), "💰"),
+    (("soat", "daqiqa", "davomiy", "muddat", "hafta", "oy "), "⏰"),
+    (("noldan", "boshlang'ich", "boshlovchi", "beginner", "starter"), "🌱"),
+]
+def _pick(t):
+    n = t.lower()
+    for q in "ʻʼ’‘`": n = n.replace(q, "'")
+    n += " "
+    for kws, e in RULES:
+        if any(k in n for k in kws): return e
+    return "✅"
+START = ("topik", "grammatika", "grammar", "gapirish", "speaking", "so'zlar", "lug'at", "vocabulary",
+         "tinglash", "listening", "yozish", "writing", "o'qish", "reading", "sertifikat", "imtihon", "ielts", "toefl")
+CONJ = {"va", "hamda", "ham", "and", "&"}
+def _kwsplit(p):
+    """Tinish belgisiz bitta uzun qatorda 3 va undan ko'p mavzu so'zi bo'lsa, ularni ajratadi."""
+    w = p.split()
+    def isk(x):
+        n = x.lower()
+        for q in "ʻʼ’‘`": n = n.replace(q, "'")
+        return n.startswith(START)
+    idx = [i for i, x in enumerate(w) if isk(x)]
+    if len(idx) < 3: return [p]
+    bounds = [0] + idx[1:] + [len(w)]
+    out = []
+    for s, e in zip(bounds, bounds[1:]):
+        part = w[s:e]
+        while part and part[-1].lower() in CONJ: part = part[:-1]
+        while part and part[0].lower() in CONJ: part = part[1:]
+        if part: out.append(" ".join(part))
+    return out
+def info_lines(text):
+    """Matnni qatorlarga bo'lib, har biriga mos belgi (emoji) qo'yadi. Qayta ishlatilsa ham buzilmaydi."""
+    out = []
+    for p in re.split(r"\n+", (text or "").replace("\r", "\n").strip()):
+        p = re.sub(r"^[\s\-\*\u2022\u00b7\u25aa\u25cf]+", "", p).strip()
+        if not p: continue
+        if EMO.match(p): out.append(p); continue
+        subs = re.split(r"(?<=[.!?;])\s+", p)
+        if len(subs) == 1 and p.count(",") >= 2: subs = p.split(",")
+        if len(subs) == 1: subs = _kwsplit(p)
+        out += [s for s in subs if s.strip()]
+    res = []
+    for p in out[:12]:
+        m = EMO.match(p)
+        if m: e, t = m.group(1), m.group(2)
+        else: e, t = None, p
+        t = re.sub(r"\s+", " ", t).strip().rstrip(".,;:!").strip()
+        if not t: continue
+        t = t[0].upper() + t[1:]
+        res.append([e or _pick(t), t[:200]])
+    return res
+def fmt_info(text): return "\n".join(f"{e} {t}" for e, t in info_lines(text))
+def info_html(text): return "\n".join(f"{e} {E(t)}" for e, t in info_lines(text))
 
 # ---------- DB ----------
 def _conn():
@@ -51,7 +124,7 @@ def admin_ids(): return {SUPER, *[r["tg_id"] for r in rows("SELECT tg_id FROM ad
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 def card(c):
     return (f"📚 <b>{E(c['title'])}</b> ({E(c['lang'])})\n🎯 Daraja: {E(c['levels'])}\n👥 Guruh: {E(c['grp'])}\n"
-            f"💰 Narx: {E(c['price'])}\n🕒 Jadval: {E(c['schedule'])}\n\n{E(c['info'])}")
+            f"💰 Narx: {E(c['price'])}\n🕒 Jadval: {E(c['schedule'])}\n\n{info_html(c['info'])}")
 
 async def make_app(course_id, user, name, phone, src):
     c = rows("SELECT * FROM courses WHERE id=?", (course_id,))
@@ -124,7 +197,8 @@ async def ap_phone(m: Message, state: FSMContext):
 # ---- admin (bot) ----
 def adm_kb(): return IM(inline_keyboard=[
     [IB(text="➕ Kurs qo'shish", callback_data="nc"), IB(text="📋 Kurslar", callback_data="ac")],
-    [IB(text="📥 Arizalar", callback_data="apps"), IB(text="👤 Admin qo'shish", callback_data="na")]])
+    [IB(text="📥 Arizalar", callback_data="apps"), IB(text="👤 Admin qo'shish", callback_data="na")],
+    [IB(text="💾 Zaxira nusxa", callback_data="bk")]])
 
 @dp.callback_query(F.data == "admin")
 async def admin(c: CallbackQuery):
@@ -157,15 +231,16 @@ async def nc4(m: Message, state: FSMContext): await step(m, state, "grp", NewCou
 @dp.message(NewCourse.price)
 async def nc5(m: Message, state: FSMContext): await step(m, state, "price", NewCourse.schedule, "Dars jadvali? (masalan: Du-Chor-Juma, 19:00)")
 @dp.message(NewCourse.schedule)
-async def nc6(m: Message, state: FSMContext): await step(m, state, "schedule", NewCourse.info, "Kurs haqida qisqacha ma'lumot yozing:")
+async def nc6(m: Message, state: FSMContext): await step(m, state, "schedule", NewCourse.info, "Kurs haqida ma'lumot yozing ✍️\nHar qatorga bittadan (Enter bilan) yoki nuqta/vergul bilan yozing, o'zim tartiblab belgilar qo'yaman.")
 
 @dp.message(NewCourse.info)
 async def nc7(m: Message, state: FSMContext):
     if not m.text: return await m.answer("Matn yozing.")
     d = await state.get_data(); await state.clear()
+    d["info"] = fmt_info(m.text)
     run("INSERT INTO courses(title,lang,levels,grp,price,schedule,info) VALUES(?,?,?,?,?,?,?)",
-        (d["title"], d["lang"], d["levels"], d["grp"], d["price"], d["schedule"], m.text))
-    await m.answer("✅ Kurs qo'shildi va o'quvchilarga ko'rinadi.", reply_markup=adm_kb())
+        (d["title"], d["lang"], d["levels"], d["grp"], d["price"], d["schedule"], d["info"]))
+    await m.answer("✅ Kurs qo'shildi va o'quvchilarga ko'rinadi:\n\n" + card(d), reply_markup=adm_kb())
 
 @dp.callback_query(F.data == "ac")
 async def ac(c: CallbackQuery):
@@ -222,6 +297,50 @@ async def on_error(e: ErrorEvent):
     log.exception("Handler xatosi: %s", e.exception)
     return True
 
+# ---- zaxira nusxa ----
+async def send_backup(chat_id, why="Zaxira nusxa"):
+    tmp = DB + ".bak"
+    with contextlib.closing(sqlite3.connect(DB)) as s, contextlib.closing(sqlite3.connect(tmp)) as d:
+        s.backup(d)
+    try:
+        n = rows("SELECT (SELECT COUNT(*) FROM courses) AS c, (SELECT COUNT(*) FROM apps) AS a")[0]
+        await bot.send_document(chat_id, FSInputFile(tmp, filename="academy_backup.db"),
+            caption=f"💾 {why}\n📚 Kurslar: {n['c']} · 📥 Arizalar: {n['a']}\n\nTiklash uchun: shu faylni botga \"/restore\" izohi bilan yuboring.")
+    finally:
+        with contextlib.suppress(OSError): os.remove(tmp)
+
+@dp.callback_query(F.data == "bk")
+async def bk(c: CallbackQuery):
+    if not is_admin(c.from_user.id): return await c.answer()
+    await send_backup(c.message.chat.id, "Zaxira nusxa"); await c.answer()
+
+@dp.message(Command("backup"))
+async def cmd_backup(m: Message):
+    if is_admin(m.from_user.id): await send_backup(m.chat.id, "Zaxira nusxa")
+
+@dp.message(F.document)
+async def cmd_restore(m: Message):
+    if not is_admin(m.from_user.id) or not (m.caption or "").startswith("/restore"): return
+    tmp = DB + ".in"
+    try:
+        await bot.download(m.document, destination=tmp)
+        with contextlib.closing(sqlite3.connect(tmp)) as s:
+            t = {r[0] for r in s.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if not {"courses", "apps", "admins"} <= t: raise ValueError("noto'g'ri fayl")
+            with contextlib.closing(sqlite3.connect(DB)) as d: s.backup(d)
+        await m.answer("✅ Ma'lumotlar tiklandi.")
+    except Exception:
+        log.exception("Tiklashda xato"); await m.answer("❌ Bu fayl yaroqsiz yoki buzilgan.")
+    finally:
+        with contextlib.suppress(OSError): os.remove(tmp)
+
+async def backup_loop():
+    while True:
+        await asyncio.sleep(24 * 3600)
+        for a in {SUPER} - {0}:
+            try: await send_backup(a, "Kunlik zaxira nusxa")
+            except Exception: log.exception("Kunlik zaxira xatosi")
+
 # ---------- MINI APP API ----------
 @web.middleware
 async def mw(r, handler):
@@ -257,7 +376,9 @@ async def me(r): return web.json_response({"admin": is_admin(auth(r)["id"])})
 @R.get("/api/courses")
 async def api_courses(r):
     u = auth(r); every = r.query.get("all") and is_admin(u["id"])
-    return web.json_response(rows("SELECT * FROM courses" + ("" if every else " WHERE active=1")))
+    rs = rows("SELECT * FROM courses" + ("" if every else " WHERE active=1"))
+    for x in rs: x["lines"] = info_lines(x["info"])
+    return web.json_response(rs)
 @R.post("/api/apply")
 async def api_apply(r):
     u = auth(r); d = await r.json()
@@ -266,8 +387,13 @@ async def api_apply(r):
 @R.post("/api/admin/course")
 async def api_new(r):
     adm(r); d = await r.json(); f = ["title", "lang", "levels", "grp", "price", "schedule", "info"]
-    run("INSERT INTO courses(title,lang,levels,grp,price,schedule,info) VALUES(?,?,?,?,?,?,?)", [str(d.get(k, ""))[:1500] for k in f])
+    v = [str(d.get(k, ""))[:1500] for k in f]; v[-1] = fmt_info(v[-1])
+    run("INSERT INTO courses(title,lang,levels,grp,price,schedule,info) VALUES(?,?,?,?,?,?,?)", v)
     return web.json_response({"ok": True})
+@R.post("/api/admin/preview")
+async def api_preview(r):
+    adm(r); d = await r.json()
+    return web.json_response({"lines": info_lines(str(d.get("info", ""))[:1500])})
 @R.post("/api/admin/course/{i}/toggle")
 async def api_tg(r): adm(r); run("UPDATE courses SET active=1-active WHERE id=?", (int(r.match_info["i"]),)); return web.json_response({"ok": True})
 @R.delete("/api/admin/course/{i}")
@@ -289,7 +415,17 @@ async def main():
     app = web.Application(middlewares=[mw]); app.add_routes(R)
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
-    log.info("Web server ishga tushdi, port %s", PORT)
+    log.info("Web server ishga tushdi, port %s | baza: %s", PORT, DB)
+    if BASE:
+        try:
+            await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Ilovani ochish", web_app=WebAppInfo(url=BASE + "/app")))
+        except Exception:
+            log.exception("Menyu tugmasini o'rnatib bo'lmadi")
+    if os.environ.get("RAILWAY_PROJECT_ID") and not VOL and SUPER:
+        log.warning("Volume ulanmagan: ma'lumotlar yangilanishda o'chadi!")
+        try: await bot.send_message(SUPER, "⚠️ Doimiy xotira (Volume) ulanmagan. GitHub'ga yangilanish yuborganingizda kurslar va arizalar o'chib ketadi. Railway'da servisga Volume qo'shing.")
+        except Exception: pass
+    backup_task = asyncio.create_task(backup_loop())
     while True:
         try:
             await bot.delete_webhook(drop_pending_updates=False)
