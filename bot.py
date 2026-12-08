@@ -11,7 +11,7 @@ from aiogram.types import (ErrorEvent, FSInputFile, MenuButtonWebApp, Message, C
     ReplyKeyboardRemove, InlineKeyboardMarkup as IM, InlineKeyboardButton as IB, WebAppInfo)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-log = logging.getLogger("hambit")
+log = logging.getLogger("haeron")
 
 def env(k, d=""):
     # probel, yangi qator va qo'shtirnoqlarni olib tashlaydi
@@ -349,25 +349,25 @@ async def touch_mw(handler, event, data):
 
 def menu(uid):
     b = [[IB(text="📚 Kurslar", callback_data="courses"), IB(text="📋 Arizalarim", callback_data="my")]]
-    if BASE: b.append([IB(text="🚀 Mini ilova", web_app=WebAppInfo(url=BASE + "/app"))])
+    if BASE: b.append([IB(text="🚀 Mini ilovani ochish", web_app=WebAppInfo(url=BASE + "/app"))])
     if is_admin(uid): b.append([IB(text="⚙️ Admin panel", callback_data="admin")])
     return IM(inline_keyboard=b)
 
 @dp.message(CommandStart())
 async def start(m: Message, state: FSMContext):
     await state.clear()
-    await m.answer("Assalomu alaykum! 👋 Hambit Academy botiga xush kelibsiz.\nKoreys va ingliz tili kurslari haqida bilib oling va ro'yxatdan o'ting.", reply_markup=menu(m.from_user.id))
+    await m.answer("Assalomu alaykum! 👋\n<b>Haeron Academy</b> botiga xush kelibsiz.\n\n🇰🇷 Koreys va 🇬🇧 ingliz tili kurslari haqida bilib oling va ro'yxatdan o'ting 👇", reply_markup=menu(m.from_user.id))
 
 @dp.callback_query(F.data == "home")
 async def home(c: CallbackQuery, state: FSMContext):
-    await state.clear(); await c.message.answer("Bosh menyu:", reply_markup=menu(c.from_user.id)); await c.answer()
+    await state.clear(); await c.message.answer("🏠 <b>Bosh menyu</b>", reply_markup=menu(c.from_user.id)); await c.answer()
 
 @dp.callback_query(F.data == "courses")
 async def courses(c: CallbackQuery):
     cs = rows("SELECT * FROM courses WHERE active=1")
     if not cs: await c.message.answer("Hozircha kurslar yo'q. Keyinroq qaytib keling."); return await c.answer()
-    kb = [[IB(text=f"{x['title']} · {x['grp']}", callback_data=f"c:{x['id']}")] for x in cs]
-    await c.message.answer("Kursni tanlang:", reply_markup=IM(inline_keyboard=kb)); await c.answer()
+    kb = [[IB(text=f"{'🇰🇷' if 'koreys' in (x['lang'] or '').lower() else '🇬🇧'} {x['title']} · {x['grp']}", callback_data=f"c:{x['id']}")] for x in cs]
+    await c.message.answer("📚 <b>Kursni tanlang:</b>", reply_markup=IM(inline_keyboard=kb)); await c.answer()
 
 @dp.callback_query(F.data.startswith("c:"))
 async def course(c: CallbackQuery):
@@ -375,7 +375,7 @@ async def course(c: CallbackQuery):
     if not r: return await c.answer("Kurs topilmadi")
     rowsb = [[IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{r[0]['id']}")]]
     if os.path.exists(cert_path(r[0]["id"])): rowsb.append([IB(text="👨‍🏫 O'qituvchi sertifikati", callback_data=f"cert:{r[0]['id']}")])
-    rowsb.append([IB(text="⬅️ Orqaga", callback_data="courses")])
+    rowsb.append([IB(text="⬅️ Kurslar ro'yxati", callback_data="courses")])
     await c.message.answer(card(r[0]), reply_markup=IM(inline_keyboard=rowsb)); await c.answer()
 
 @dp.callback_query(F.data.startswith("cert:"))
@@ -707,7 +707,7 @@ async def na1(m: Message, state: FSMContext):
     if not uid: return await m.answer("Topilmadi. ID raqam yozing, @username yozing yoki forward qiling.")
     await state.clear(); run("INSERT OR IGNORE INTO admins VALUES(?)", (uid,))
     await m.answer(f"✅ {uid} admin qilindi.", reply_markup=adm_kb())
-    with contextlib.suppress(Exception): await bot.send_message(uid, "Siz Hambit Academy botiga admin qilindingiz. /start bosing.")
+    with contextlib.suppress(Exception): await bot.send_message(uid, "Siz Haeron Academy botiga admin qilindingiz. /start bosing.")
 
 @dp.error()
 async def on_error(e: ErrorEvent):
@@ -940,7 +940,7 @@ async def api_adm(r):
     adm(r); d = await r.json(); uid = resolve_user(str(d.get("who", "")))
     if not uid: return err_("Topilmadi. ID raqam yozing yoki @username (u botga /start bosgan bo'lsin)")
     run("INSERT OR IGNORE INTO admins VALUES(?)", (uid,))
-    with contextlib.suppress(Exception): await bot.send_message(uid, "Siz Hambit Academy botiga admin qilindingiz. /start bosing.")
+    with contextlib.suppress(Exception): await bot.send_message(uid, "Siz Haeron Academy botiga admin qilindingiz. /start bosing.")
     return ok_()
 @R.delete("/api/admin/admin/{i}")
 async def api_adm_del(r):
