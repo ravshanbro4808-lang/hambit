@@ -225,6 +225,15 @@ def norm_fmt(s):
 def place_of(f, ad):
     ad = str(ad or "").strip()
     return {"onlayn": "Onlayn", "oflayn": ad or "Oflayn", "aralash": "Onlayn + " + (ad or "Oflayn")}.get(f, "")
+def cert_path(i): return os.path.join(SHOTS, f"cert_{int(i)}.jpg")
+def save_cert(i, d):
+    if d.get("cert_del"):
+        with contextlib.suppress(FileNotFoundError): os.remove(cert_path(i))
+    img = str(d.get("cert") or "")
+    if img.startswith("data:image/") and "," in img:
+        raw = base64.b64decode(img.split(",", 1)[1])
+        if len(raw) > 4_000_000: raise ValueError("katta rasm")
+        with open(cert_path(i), "wb") as f: f.write(raw)
 def is_online(c):
     f = str(c.get("fmt") or "")
     if f: return f != "oflayn"
@@ -364,8 +373,16 @@ async def courses(c: CallbackQuery):
 async def course(c: CallbackQuery):
     r = rows("SELECT * FROM courses WHERE id=?", (int(c.data[2:]),))
     if not r: return await c.answer("Kurs topilmadi")
-    kb = IM(inline_keyboard=[[IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{r[0]['id']}")], [IB(text="⬅️ Orqaga", callback_data="courses")]])
-    await c.message.answer(card(r[0]), reply_markup=kb); await c.answer()
+    rowsb = [[IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{r[0]['id']}")]]
+    if os.path.exists(cert_path(r[0]["id"])): rowsb.append([IB(text="👨‍🏫 O'qituvchi sertifikati", callback_data=f"cert:{r[0]['id']}")])
+    rowsb.append([IB(text="⬅️ Orqaga", callback_data="courses")])
+    await c.message.answer(card(r[0]), reply_markup=IM(inline_keyboard=rowsb)); await c.answer()
+
+@dp.callback_query(F.data.startswith("cert:"))
+async def cert(c: CallbackQuery):
+    path = cert_path(int(c.data[5:]))
+    if not os.path.exists(path): return await c.answer("Sertifikat topilmadi", show_alert=True)
+    await c.message.answer_photo(FSInputFile(path), caption="👨‍🏫 O'qituvchi sertifikati"); await c.answer()
 
 @dp.callback_query(F.data.startswith("ap:"))
 async def ap(c: CallbackQuery, state: FSMContext):
@@ -787,7 +804,7 @@ async def api_courses(r):
     u = auth(r); a = is_admin(u["id"]); every = r.query.get("all") and a
     rs = rows("SELECT * FROM courses" + ("" if every else " WHERE active=1"))
     for x in rs:
-        x["lines"] = info_lines(x["info"])
+        x["lines"] = info_lines(x["info"]); x["cert"] = os.path.exists(cert_path(x["id"]))
         if not a: x.pop("channel", None)      # kanal havolasi faqat adminga ko'rinadi
     return web.json_response(rs)
 @R.post("/api/apply")
@@ -844,8 +861,14 @@ async def api_new(r):
     if d.get("id"):
         run("UPDATE courses SET " + ",".join(f"{k}=?" for k in CKEYS) + " WHERE id=?", [v[k] for k in CKEYS] + [int(d["id"])])
     else:
-        insert_course(v)
+        d["id"] = insert_course(v)
+    save_cert(int(d["id"]), d)
     return ok_()
+@R.get("/api/cert/{i}")
+async def api_cert(r):
+    auth(r); path = cert_path(int(r.match_info["i"]))
+    if not os.path.exists(path): raise web.HTTPNotFound()
+    return web.FileResponse(path, headers={"Cache-Control": "no-store"})
 @R.post("/api/admin/preview")
 async def api_preview(r):
     adm(r); d = await r.json()

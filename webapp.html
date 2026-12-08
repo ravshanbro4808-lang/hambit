@@ -255,6 +255,29 @@ button.cp{min-height:0;padding:5px 12px;box-shadow:none;background:rgba(255,255,
 .slot{display:flex;align-items:center;gap:10px;margin-top:8px}
 .slot .se{flex:none;width:44px;height:44px;display:grid;place-items:center;font-size:22px;border-radius:14px;background:var(--s1)}
 .slot input{margin:0;flex:1}
+
+/* ===== tugmalar v4: menyu, segment, filtrlar ===== */
+nav{padding:5px;gap:4px;background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:24px}
+nav button{flex:1;border-radius:18px;padding:9px 2px 8px;background:transparent;color:var(--mut);box-shadow:none;transition:background .2s,color .2s,transform .15s}
+nav button i{transition:transform .2s}
+nav button.on{background:linear-gradient(180deg,var(--b1),var(--b2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 16px -8px var(--glow)}
+nav button.on i{transform:translateY(-1px) scale(1.15)}
+nav button:active{transform:scale(.94);background:var(--s1);color:var(--ink)}nav button.on:active{background:linear-gradient(180deg,var(--b1),var(--b2));color:#fff}
+.bdg{top:2px;left:calc(50% + 10px);background:var(--red);color:#fff;box-shadow:0 0 0 2px var(--card)}nav button.on .bdg{box-shadow:0 0 0 2px var(--b2)}
+.seg{padding:4px;gap:4px;border:0;border-radius:18px;background:var(--s1)}
+.seg button{border-radius:14px;padding:11px 6px;background:transparent;color:var(--mut);box-shadow:none;font-weight:800}
+.seg button+button{border-left:0}
+.seg button.on{background:linear-gradient(180deg,var(--b1),var(--b2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 12px -6px var(--glow)}
+.seg button:active{transform:scale(.96);background:var(--line);color:var(--ink)}.seg button.on:active{background:linear-gradient(180deg,var(--b1),var(--b2));color:#fff}
+.fl button{min-height:0;border-radius:99px;padding:9px 16px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.fl button.on{background:linear-gradient(180deg,var(--b1),var(--b2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 12px -6px var(--glow)}
+button.s,.btn{background:color-mix(in srgb,var(--s1) 55%,transparent);box-shadow:inset 0 0 0 2px var(--line)}
+button.s:active,.btn:active{background:var(--s1)}
+.acts button,.buy button,.wide{min-height:50px;font-size:15.5px}
+.acts button:not(.s):not(:disabled),.wide:not(.s):not(:disabled){position:relative;overflow:hidden;isolation:isolate}
+.acts button:not(.s):not(:disabled)::before,.wide:not(.s):not(:disabled)::before{content:"";position:absolute;inset:0 0 52% 0;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0));pointer-events:none;z-index:-1}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+label.drop img{max-height:220px}
 </style></head><body>
 <header><div><h1>Hambit<br>Academy</h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
@@ -292,6 +315,7 @@ const slots=c=>{const v=(c&&c.info?String(c.info).split(/\n+/):[]).map(x=>x.repl
   return `<label>Kurs haqida ma'lumot</label><div class="hint">Har bir katakka bittadan yozing. Belgisini o'zi tanlaydi.</div>`+Array.from({length:9},(_,i)=>`<div class="slot"><span class="se">${v[i]?esc((em[i]||[])[0]||"✨"):"＋"}</span><input data-ln id="i${i+1}" value="${esc(v[i]||"")}" placeholder="${i+1}-katak" autocomplete="off" maxlength="120"></div>`).join("")};
 const fm0=c=>(c&&c.fmt)||(c&&c.id&&c.place&&!/onlayn|online/i.test(c.place)?"oflayn":"onlayn");
 const FML={onlayn:"Onlayn",oflayn:"Oflayn",aralash:"Aralash (onlayn + oflayn)"};
+const CERT_PH=`<span style="font-size:30px">🎓</span>Sertifikat rasmini tanlash uchun bosing`;
 const isK=c=>/koreys/i.test(c.lang);
 const glyph=c=>isK(c)?"한":"Aa";
 const fmtP=s=>{s=String(s??"").trim();if(/^\d[\d\s]*$/.test(s))s=s.replace(/\s/g,"")+" so'm";return s.replace(/\d{4,}/g,n=>n.replace(/\B(?=(\d{3})+(?!\d))/g," "))};
@@ -324,6 +348,7 @@ ${kv("Daraja",c.levels)}
 ${acc(c)}
 <button class="gc" data-act="copy" data-v="${esc(c.grp)}" aria-label="Guruh kodini nusxalash"><span>Guruh kodi</span><b>${esc(c.grp)}</b><small>nusxalash</small></button>
 ${facts(c)}
+${c.cert?`<button class="s wide" data-act="cert" data-id="${c.id}" style="margin-top:12px">👨‍🏫 O'qituvchi sertifikati</button>`:""}
 <div class="buy">${c.price?`<div class="price"><span>Narx</span><b>${esc(fmtP(c.price))}</b></div>`:""}<div class="acts">${acts}</div></div></div></article>`;
 }
 function bank(k,o){o=o||{};
@@ -408,6 +433,9 @@ ${f("tm","Dars soati",c.ltime,"19:00-20:30")}
 <div id="adw" style="${fm0(c)=="onlayn"?"display:none":""}">${f("ad","Aniq manzil",c.address||(c.id&&!c.fmt&&!isOn(c.place)?c.place:""),"Shahar, ko'cha, uy, mo'ljal")}</div>
 <div id="pfw" style="${fm0(c)=="oflayn"?"display:none":""}">${f("pf","Platforma",c.platform,"Zoom, Google Meet yoki Telegram")}</div>
 ${slots(c)}
+<label>O'qituvchi sertifikati (ixtiyoriy)</label>
+<label class="drop" for="cf" id="cfp">${v.cert?`<img src="${v.cert}" alt="Sertifikat">`:(c.cert&&!v.certDel?`<img data-cert="${c.id}" alt="Sertifikat">`:CERT_PH)}</label><input id="cf" class="vh" type="file" accept="image/*">
+<div class="acts" id="cfd" style="${v.cert||(c.cert&&!v.certDel)?"":"display:none"}"><button type="button" class="s" data-act="certdel">Sertifikatni olib tashlash</button></div>
 <div class="acts"><button data-act="csave">Saqlash</button><button class="s" data-act="vback">Bekor qilish</button></div></div>`}
 };
 
@@ -420,6 +448,7 @@ function nav(){
 function render(){
   nav();
   $("v").innerHTML=S.view?VIEWS[S.view.t](S.view):PAGES[S.tab]();
+  document.querySelectorAll("img[data-cert]").forEach(async im=>{try{const r=await fetch("/api/cert/"+im.dataset.cert,{headers:{"X-Init":tg.initData}});if(!r.ok)throw 0;im.src=URL.createObjectURL(await r.blob())}catch(e){im.alt="Yuklanmadi"}});
   document.querySelectorAll("img[data-shot]").forEach(async im=>{
     try{const r=await fetch("/api/admin/shot/"+im.dataset.shot,{headers:{"X-Init":tg.initData}});if(!r.ok)throw 0;im.src=URL.createObjectURL(await r.blob())}catch(e){im.alt="Yuklanmadi"}
   });
@@ -489,10 +518,12 @@ pdec:async d=>{
 },
 pdok:async d=>{const lk=d.n?"":$("lk").value.trim();await api(`/api/admin/pay/${S.view.id}/ok`,"POST",{link:lk});toast(lk?"Tasdiqlandi, havola yuborildi ✓":"Tasdiqlandi ✓","ok");hapN("success");await go("pays")},
 fmt:d=>{S.view.fm=d.v;document.querySelectorAll("#fm button").forEach(b=>b.classList.toggle("on",b.dataset.v==d.v));$("adw").style.display=d.v=="onlayn"?"none":"";$("pfw").style.display=d.v=="oflayn"?"none":""},
+certdel:()=>{S.view.cert=null;S.view.certDel=true;$("cfp").innerHTML=CERT_PH;$("cfd").style.display="none";$("cf").value=""},
+cert:async d=>{const r=await fetch("/api/cert/"+d.id,{headers:{"X-Init":tg.initData}});if(!r.ok)throw new Error("Sertifikat topilmadi");$("lb").innerHTML='<img src="'+URL.createObjectURL(await r.blob())+'" alt="Sertifikat">';$("lb").classList.add("on")},
 cnew:()=>{S.view={t:"cform",c:null};render();window.scrollTo({top:0})},
 cedit:d=>{S.view={t:"cform",c:S.courses.find(x=>x.id==d.id)};render();window.scrollTo({top:0})},
 csave:async()=>{
-  const g=i=>$(i).value.trim(),b={id:S.view.c&&S.view.c.id,title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),ltime:g("tm"),starts:g("sd"),reg_until:g("rm"),fmt:S.view.fm||fm0(S.view.c),address:g("ad"),platform:g("pf"),info:[...document.querySelectorAll("[data-ln]")].map(x=>x.value.trim()).filter(Boolean).join("\n")};
+  const g=i=>$(i).value.trim(),b={id:S.view.c&&S.view.c.id,title:g("t"),lang:g("l"),levels:g("lv"),grp:g("g"),price:g("pr"),schedule:g("sc"),ltime:g("tm"),starts:g("sd"),reg_until:g("rm"),fmt:S.view.fm||fm0(S.view.c),address:g("ad"),platform:g("pf"),cert:S.view.cert||undefined,cert_del:!!S.view.certDel,info:[...document.querySelectorAll("[data-ln]")].map(x=>x.value.trim()).filter(Boolean).join("\n")};
   if(!b.title||!b.grp){bad();return toast("Kurs nomi va guruh kodini yozing","err")}
   if(b.fmt!="onlayn"&&!b.address){bad();return toast("Oflayn dars o'tadigan aniq manzilni yozing","err")}
   await api("/api/admin/course","POST",b);hapN("success");toast("Saqlandi ✓","ok");await go("manage","courses");
@@ -522,6 +553,7 @@ document.addEventListener("pointerdown",e=>{if(e.target.closest("button,.btn,.ba
 function shrink(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const s=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.82))};im.onerror=()=>rej(new Error("Rasm ochilmadi"));im.src=u})}
 document.addEventListener("change",async e=>{
   const t=e.target;
+  if(t.id==="cf"&&t.files&&t.files[0]&&S.view&&S.view.t==="cform"){try{S.view.cert=await shrink(t.files[0]);S.view.certDel=false;$("cfp").innerHTML=`<img src="${S.view.cert}" alt="Sertifikat">`;$("cfd").style.display=""}catch(err){toast(err.message,"err")}}
   if(t.id==="shot"&&t.files&&t.files[0]&&S.view&&S.view.t==="pay"){try{S.view.img=await shrink(t.files[0]);render()}catch(err){toast(err.message,"err")}}
 });
 let pt;
