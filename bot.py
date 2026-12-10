@@ -117,7 +117,7 @@ def info_lines(text):
         t = re.sub(r"\s+", " ", t).strip().rstrip(".,;:!").strip()
         if not t: continue
         res.append([e or _pick(t), (t[0].upper() + t[1:])[:200]])
-    return res[:10]
+    return res[:15]
 def fmt_info(text): return "\n".join(f"{e} {t}" for e, t in info_lines(text))
 def info_html(text): return "\n".join(f"{e} {E(t)}" for e, t in info_lines(text))
 
@@ -147,7 +147,7 @@ def init():
     run("PRAGMA journal_mode=WAL")
     run("""CREATE TABLE IF NOT EXISTS courses(id INTEGER PRIMARY KEY, title TEXT, lang TEXT, levels TEXT,
         grp TEXT, price TEXT, schedule TEXT, info TEXT, active INTEGER DEFAULT 1)""")
-    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until", "fmt", "address"): add_col("courses", col, "TEXT DEFAULT ''")
+    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until", "fmt", "address", "learn"): add_col("courses", col, "TEXT DEFAULT ''")
     run("CREATE TABLE IF NOT EXISTS admins(tg_id INTEGER PRIMARY KEY)")
     run("""CREATE TABLE IF NOT EXISTS apps(id INTEGER PRIMARY KEY, course_id INTEGER, tg_id INTEGER, username TEXT,
         name TEXT, phone TEXT, src TEXT, status TEXT DEFAULT 'yangi', created TEXT DEFAULT CURRENT_TIMESTAMP)""")
@@ -180,10 +180,10 @@ def resolve_user(txt):
     return None
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
-CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "fmt", "address", "info"]
+CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "fmt", "address", "info", "learn"]
 FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"),
           ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi sanasi"), ("fmt", "Dars formati"), ("address", "Manzil"), ("platform", "Platforma"),
-          ("info", "Kurs haqida ma'lumot")]
+          ("info", "Kurs haqida ma'lumot"), ("learn", "Kursda nimalar o'rgatiladi")]
 LANGS = ["Koreys tili", "Ingliz tili"]
 def insert_course(d):
     return run(f"INSERT INTO courses({','.join(CKEYS)}) VALUES({','.join('?' * len(CKEYS))})", [str(d.get(k) or "")[:1500] for k in CKEYS])
@@ -202,11 +202,13 @@ def kv(e, k, v): return f"{e} {k}: {E(str(v))}\n" if str(v or "").strip() else "
 def card(c, admin=False):
     t = f"📚 <b>{E(c['title'])}</b> ({E(c['lang'])})\n"
     t += kv("🎯", "Daraja", c.get("levels")) + f"👥 Guruh kodi: <b>{E(c['grp'])}</b>\n"
-    t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("🧭", "Format", FMT_L.get(c.get("fmt"), "")) + kv("📍", "Manzil" if c.get("fmt") in ("oflayn", "aralash") else "Qayerda", c.get("address") if c.get("fmt") in ("oflayn", "aralash") else c.get("place"))
+    t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("🧭", "Format", FMT_L.get(c.get("fmt"), "")) + (kv("📍", "Manzil", c.get("address")) if c.get("fmt") in ("oflayn", "aralash") else "")
     t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat oxirgi sanasi", fdm(c.get("reg_until")))
     t += kv("🖥", "Platforma", c.get("platform")) + kv("💰", "Narx", c.get("price"))
-    inf = info_html(c.get("info"))
-    return t + ("\n" + inf if inf else "")
+    inf, lrn = info_html(c.get("info")), info_html(c.get("learn"))
+    if inf: t += "\n<b>📋 Kurs haqida</b>\n" + inf + "\n"
+    if lrn: t += "\n<b>🎓 Kursda nimalar o'rgatiladi</b>\n" + lrn
+    return t
 
 APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.channel, c.ltime, c.place, c.platform, c.starts, c.fmt, c.address "
            "FROM apps a LEFT JOIN courses c ON c.id=a.course_id ")
@@ -338,7 +340,8 @@ FLOW = [("levels", "Qaysi darajalarga mos? (masalan: TOPIK 1-2 / A1-A2)"),
         ("fmt", "Dars qanday o'tadi? «Onlayn», «Oflayn» yoki «Aralash» (ham onlayn, ham oflayn) deb yozing."),
         ("address", "Oflayn dars o'tadigan aniq manzilni yozing (shahar, ko'cha, mo'ljal)."),
         ("platform", "Qaysi platformada? (masalan: Zoom / Google Meet / Telegram)"),
-        ("info", "Kurs haqida ma'lumot yozing ✍️\nHar qatorga bittadan (Enter bilan) yozing, har qator alohida band bo'ladi. Belgisini o'zim tanlayman.")]
+        ("info", "Kurs haqida ma'lumot yozing ✍️\nHar qatorga bittadan (Enter bilan) yozing, har qator alohida band bo'ladi. Belgisini o'zim tanlayman. (Ixtiyoriy, o'tkazish uchun «-» yozing)"),
+        ("learn", "Kursda nimalar o'rgatiladi? ✍️\nHar qatorga bittadan (Enter bilan) yozing, masalan: Harflar va talaffuz. (Ixtiyoriy, o'tkazish uchun «-» yozing)")]
 
 @dp.update.outer_middleware()
 async def touch_mw(handler, event, data):
@@ -503,8 +506,8 @@ async def nc_flow(m: Message, state: FSMContext):
     if key == "channel":
         val = norm_link(val)
         if val is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-» yuboring.")
-    if val == "-" and key != "info": val = ""
-    if key == "info": val = fmt_info(val)
+    if val == "-": val = ""
+    if key in ("info", "learn"): val = fmt_info(val)
     if key == "fmt": val = norm_fmt(val)
     d[key] = val
     j = i + 1
@@ -571,7 +574,7 @@ async def ef_val(m: Message, state: FSMContext):
     if k == "channel":
         v = norm_link(v)
         if v is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-».")
-    elif k == "info": v = fmt_info(v)
+    elif k in ("info", "learn"): v = fmt_info(v)
     elif k == "fmt": v = norm_fmt(v)
     elif v == "-": v = ""
     await state.clear(); run(f"UPDATE courses SET {k}=? WHERE id=?", (v[:1500], d["i"]))
@@ -804,7 +807,7 @@ async def api_courses(r):
     u = auth(r); a = is_admin(u["id"]); every = r.query.get("all") and a
     rs = rows("SELECT * FROM courses" + ("" if every else " WHERE active=1"))
     for x in rs:
-        x["lines"] = info_lines(x["info"]); x["cert"] = os.path.exists(cert_path(x["id"]))
+        x["lines"] = info_lines(x["info"]); x["learn_lines"] = info_lines(x.get("learn", "")); x["cert"] = os.path.exists(cert_path(x["id"]))
         if not a: x.pop("channel", None)      # kanal havolasi faqat adminga ko'rinadi
     return web.json_response(rs)
 @R.post("/api/apply")
@@ -852,9 +855,9 @@ async def api_counts(r):
 @R.post("/api/admin/course")
 async def api_new(r):
     adm(r); d = await r.json()
-    v = {k: str(d.get(k, "") or "").strip()[:1500] for k in CKEYS}
+    v = {k: str(d.get(k, "") or "").strip()[:3000] for k in CKEYS}
     if not v["title"] or not v["grp"]: return err_("Kurs nomi va guruh kodini yozing")
-    v["info"] = fmt_info(v["info"])
+    v["info"] = fmt_info(v["info"]); v["learn"] = fmt_info(v["learn"])
     v["fmt"] = norm_fmt(v["fmt"]) if v["fmt"] else "onlayn"
     if v["fmt"] != "onlayn" and not v["address"]: return err_("Oflayn dars o'tadigan aniq manzilni yozing")
     v["place"] = place_of(v["fmt"], v["address"])
@@ -872,7 +875,7 @@ async def api_cert(r):
 @R.post("/api/admin/preview")
 async def api_preview(r):
     adm(r); d = await r.json()
-    return web.json_response({"lines": info_lines(str(d.get("info", ""))[:1500])})
+    return web.json_response({"lines": info_lines(str(d.get("info", ""))[:3000])})
 @R.post("/api/admin/course/{i}/toggle")
 async def api_tg(r): adm(r); run("UPDATE courses SET active=1-active WHERE id=?", (int(r.match_info["i"]),)); return ok_()
 @R.delete("/api/admin/course/{i}")
