@@ -252,6 +252,94 @@ nav button i svg{width:24px;height:24px;display:block;fill:none;stroke:currentCo
 nav button.on i svg{fill:rgba(255,255,255,.22)}
 nav button.on i{transform:translateY(-2px) scale(1.12)}
 .bdg{top:1px;left:calc(50% + 8px);box-shadow:0 0 0 2px var(--card),0 4px 8px -2px rgba(224,65,75,.6)}
+
+/* ===== v6: qochishlarsiz va yanada chiroyli dizayn ===== */
+:root{--r:24px;--g1:linear-gradient(135deg,#16256a,#3347c9 60%,#e0414b 160%)}
+html,body{max-width:100%}
+body{overflow-wrap:anywhere;word-break:normal}
+img,svg,video{max-width:100%}
+main>*,.tk,.mn,.sheet,.facts,.fact,.kv,.kv>*,.pay-row,.pay-row>*,.acts,.acts>*,.buy,.price,.il,.it,.acch,.acct{min-width:0}
+.tk,.sheet{max-width:100%}
+/* sarlavha */
+header>div:first-child{min-width:0;flex:1}
+header h1{font-size:clamp(23px,7.6vw,31px);overflow-wrap:anywhere}
+header p{white-space:nowrap;text-overflow:ellipsis}
+header{background:var(--g1);position:sticky}
+header::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at 88% -10%,rgba(255,255,255,.22),transparent 46%)}
+header>*{position:relative;z-index:1}
+/* kurs kartasi */
+.tk{border-radius:var(--r);transition:transform .2s,box-shadow .2s}
+.stub{padding:16px 18px;gap:10px;min-width:0}
+.stub em{flex:none;display:grid;place-items:center;min-width:52px;height:52px;padding:0 8px;border-radius:16px;background:rgba(255,255,255,.18);font-size:28px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+.stub span{margin-left:auto;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;padding:8px 14px}
+.mn{padding:18px 16px 18px}
+.mn h3{font-size:clamp(19px,5.6vw,23px);overflow-wrap:anywhere}
+.tags{margin:10px 0}
+.tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag.soon{background:var(--waitbg);color:var(--wait)}
+.tag.hot{background:var(--nobg);color:var(--red);animation:pulse2 1.6s ease-in-out infinite}
+@keyframes pulse2{50%{transform:scale(1.05)}}
+/* "Kurs haqida" bloki */
+.acc{margin:12px 0 4px;border-radius:20px;background:var(--s1);overflow:hidden;box-shadow:inset 0 0 0 1.5px var(--line)}
+.acc.open{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--blue) 45%,transparent)}
+.acch{border-radius:0;background:transparent;padding:14px 16px;min-height:54px}
+.acch:active:not(:disabled){background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.acct{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.cnt{flex:none;background:var(--red)}
+.chev{flex:none}
+.acc.open .acci{padding:2px 12px 14px}
+.il{padding:9px 12px 9px 9px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 6px 12px -10px var(--sh);align-items:flex-start}
+.il:nth-child(even){background:var(--card);box-shadow:0 0 0 1px var(--line),0 6px 12px -10px var(--sh)}
+.ie{width:40px;height:40px;font-size:22px}
+.it{padding-top:8px;font-size:15px}
+/* guruh kodi */
+.gc{max-width:100%;min-width:0;overflow:hidden}
+.gc b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:clamp(19px,6vw,26px)}
+.gc small{flex:none}
+/* katakchalar va qatorlar */
+.fact{box-shadow:inset 0 0 0 1.5px var(--line);background:var(--card)}
+.fv{overflow-wrap:anywhere}
+.kv{grid-template-columns:minmax(74px,30%) minmax(0,1fr);column-gap:12px;align-items:start}
+.kv>b{text-align:left}
+.kv.adm{grid-template-columns:70px minmax(0,1fr)}
+.kv.adm b small{color:var(--mut);font-weight:700}
+.buy .acts{min-width:0}
+.price b{overflow-wrap:anywhere}
+/* tugmalar: matn sig'masa qatorga tushadi */
+button,.btn{max-width:100%;min-width:0;white-space:normal;text-wrap:balance;line-height:1.2}
+.acts{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.acts>button{width:100%}
+.buy .acts>button{width:auto;flex:1 1 150px}
+/* arizalar / to'lovlar kartasi */
+.who{display:flex;align-items:center;gap:12px;min-width:0}
+.who h3{min-width:0;flex:1}
+.av{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:15px;background:var(--g1);color:#fff;font:800 20px/1 var(--hd);box-shadow:0 8px 16px -8px var(--navy)}
+.tk.new{box-shadow:0 14px 32px -14px rgba(224,65,75,.55),0 0 0 2px color-mix(in srgb,var(--red) 55%,transparent)}
+.pay-row{align-items:flex-start}
+.pay-row .kvs{overflow:hidden}
+.thumb{width:84px;height:112px}
+.pay-row .kv{grid-template-columns:62px minmax(0,1fr)}
+/* boshqaruv */
+.seg{overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;padding:11px 14px}
+.sheet{border-radius:var(--r);padding:22px 16px 18px}
+.sheet h3{position:relative;padding-bottom:12px;margin-bottom:4px}
+.sheet h3::after{content:"";position:absolute;left:0;bottom:0;width:44px;height:4px;border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--red))}
+.slot{min-width:0}.slot input{min-width:0}
+input,textarea,select{max-width:100%;min-width:0}
+input[type=date]{min-height:52px;appearance:none;-webkit-appearance:none}
+/* bank kartasi */
+.bank{border-radius:22px}
+.bnum{font-size:clamp(15px,5.2vw,20px);letter-spacing:1px}
+.bown{overflow-wrap:anywhere;padding-right:34px}
+/* pastki menyu */
+nav button span:not(.bdg){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav button{min-width:0;padding-left:0;padding-right:0}
+@media(max-width:360px){nav button{font-size:10.5px}.stub em{min-width:44px;height:44px;font-size:24px}.kv{grid-template-columns:70px minmax(0,1fr)}}
+.toast{max-width:calc(100vw - 32px)}
+.empty{padding:56px 14px}
+
 </style></head><body>
 <header><div><h1>Haeron <span>Academy</span></h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
@@ -324,7 +412,7 @@ function facts(c){
 function tk(c,i,acts,admin){
   return `<article class="tk ${isK(c)?"k":"e"}${c.active?"":" off"}" style="--i:${i}"><div class="stub"><em>${glyph(c)}</em><span>${esc(c.grp)}</span></div><div class="mn">
 <h3>${esc(c.title)}</h3>
-<div class="tags"><span class="tag lg">${esc(c.lang)}</span><span class="tag">${esc(cap(fm0(c)))}</span>${c.active?"":'<span class="tag hid">Yashirin</span>'}</div>
+<div class="tags"><span class="tag lg">${esc(c.lang)}</span><span class="tag">${esc(cap(fm0(c)))}</span>${c.active?"":'<span class="tag hid">Yashirin</span>'}${c.closed?'<span class="tag hid">🔒 Ro\'yxat yopilgan</span>':(c.left!=null?`<span class="tag ${c.left<=3?"hot":"soon"}">${c.left==0?"🔥 Bugun oxirgi kun":"⏳ "+c.left+" kun qoldi"}</span>`:"")}</div>
 ${kv("Daraja",c.levels)}
 ${acc(c)}
 <button class="gc" data-act="copy" data-v="${esc(c.grp)}" aria-label="Guruh kodini nusxalash"><span>Guruh kodi</span><b>${esc(c.grp)}</b><small>nusxalash</small></button>
@@ -345,19 +433,19 @@ function steps(a){
 
 /* ---- sahifalar ---- */
 const PAGES={
-courses:()=>S.courses.length?S.courses.map((c,i)=>tk(c,i,`<button data-act="apply" data-id="${c.id}">Ro'yxatdan o'tish</button>`)).join(""):empty("Tez kunda","Hozircha kurslar yo'q."),
+courses:()=>S.courses.length?S.courses.map((c,i)=>tk(c,i,c.closed?`<button disabled>🔒 Ro'yxat yopilgan</button>`:`<button data-act="apply" data-id="${c.id}">Ro'yxatdan o'tish</button>`)).join(""):empty("Tez kunda","Hozircha kurslar yo'q."),
 my:()=>S.my.length?S.my.map((a,i)=>{
   const act=a.pay==null||a.pay=="rad etildi"?`<button data-act="pay" data-id="${a.id}">💳 ${a.pay?"Qayta to'lov qilish":"To'lov qilish"}</button>`
     :a.pay=="kutilmoqda"?`<button disabled>⏳ Tekshirilmoqda</button>`
     :`<div class="hint">✅ To'lov tasdiqlangan. ${isOn(a.place)?"Kanal havolasi Telegram chatingizga (bot orqali) yuborilgan.":"Darslar oflayn o'tadi, kanal kerak emas."}</div>`;
   return `<article class="tk k" style="--i:${i}"><div class="stub"><em>${a.pay=="tasdiqlandi"?"✓":"…"}</em><span>${esc(a.grp)}</span></div><div class="mn"><h3>${esc(a.title||"Kurs")}</h3>${steps(a)}${kv("Sana",a.created)}${kv("Soat",a.ltime)}${kv(/^onlayn$/i.test(a.place||"")?"Format":"Manzil",a.place)}${kv("Platforma",a.platform)}${kv("Narx",a.price?fmtP(a.price):"")}<div class="acts">${act}</div></div></article>`}).join(""):empty("Ariza yo'q","Kursni tanlab, ro'yxatdan o'ting."),
-apps:()=>S.apps.length?S.apps.map((a,i)=>`<article class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><h3>${esc(a.name)}</h3><div class="tags"><span class="tag lg">${esc(a.title||"?")}</span>${chipPay(a.pay)}</div>
+apps:()=>S.apps.length?S.apps.map((a,i)=>`<article class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><div class="who"><span class="av">${esc((a.name||"?").trim().charAt(0).toUpperCase())}</span><h3>${esc(a.name)}</h3></div><div class="tags"><span class="tag lg">${esc(a.title||"?")}</span>${chipPay(a.pay)}</div>
 ${kv("Sana",a.created)}${kv("Guruh",a.grp)}${kv("Telefon",`<a href="tel:${esc(String(a.phone).replace(/[^\d+]/g,""))}">${esc(a.phone)}</a>`,1)}${kv("Telegram",tgName(a),1)}${kv("Manba",cap(a.src))}
 <div class="acts"><button data-act="contact" data-u="${esc(a.link)}">💬 Telegramdan yozish</button>${a.status=="yangi"?`<button class="s" data-act="seen" data-id="${a.id}">Ko'rildi</button>`:""}<button class="d" data-act="appdel" data-id="${a.id}">O'chirish</button></div></div></article>`).join(""):empty("Bo'sh","Arizalar yo'q."),
 pays:()=>`<div class="fl">${[["kutilmoqda","Kutilmoqda"],["tasdiqlandi","Tasdiqlangan"],["rad etildi","Rad etilgan"],["","Hammasi"]].map(([f,l])=>`<button class="${S.payF==f?"on":""}" data-act="payf" data-f="${f}">${l}</button>`).join("")}</div>`
  +(S.pays.length?S.pays.map((p,i)=>`<article class="tk k" style="--i:${i}"><div class="stub"><em>💳</em><span>#${p.id}</span></div><div class="mn"><div class="pay-row">
 <button class="thumb" data-act="zoom" data-id="${p.id}" ${p.shot?"":"disabled"}>${p.shot?`<img data-shot="${p.id}" alt="Chek">`:"Rasm yo'q"}</button>
-<div class="kvs"><h3>${esc(p.name)}</h3>${kv("Telefon",`<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g,""))}">${esc(p.phone)}</a>`,1)}${kv("Kurs",p.title)}${kv("Guruh",p.grp)}${kv("Summa",p.amount?fmtP(p.amount):"")}</div></div>
+<div class="kvs"><div class="who"><span class="av">${esc((p.name||"?").trim().charAt(0).toUpperCase())}</span><h3>${esc(p.name)}</h3></div>${kv("Telefon",`<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g,""))}">${esc(p.phone)}</a>`,1)}${kv("Kurs",p.title)}${kv("Guruh",p.grp)}${kv("Summa",p.amount?fmtP(p.amount):"")}</div></div>
 ${kv("Karta",p.card_info)}${kv("Telegram",tgName(p),1)}${kv("Sana",p.created)}${kv("Holat",chipPay(p.status),1)}
 <div class="acts">${p.status=="kutilmoqda"?`<button class="ok" data-act="pdec" data-a="ok" data-id="${p.id}">✅ Tasdiqlash</button><button class="d" data-act="pdec" data-a="no" data-id="${p.id}">❌ Rad etish</button>`:""}<button class="s" data-act="contact" data-u="${esc(p.link)}">💬 Telegramdan yozish</button></div></div></article>`).join(""):empty("Bo'sh","Bu bo'limda to'lov yo'q.")),
 manage:()=>{
@@ -368,7 +456,7 @@ manage:()=>{
 <label for="kn">Karta raqami</label><input id="kn" inputmode="numeric" placeholder="8600 0000 0000 0000" autocomplete="off">
 <label for="kh">Karta egasi (ism va familiya)</label><input id="kh" placeholder="Ism Familiya" autocomplete="off"><div class="acts"><button data-act="cadd">Qo'shish</button></div></div>`
     +(S.cards.length?S.cards.map(k=>`<div>${bank(k,{course:k.course_id?`${k.title||"?"} (${k.grp||""})`:"Hamma kurslar uchun"})}<button class="d" data-act="kdel" data-id="${k.id}">🗑 Kartani o'chirish</button></div>`).join(""):`<div class="hint">Hali karta qo'shilmagan.</div>`);
-  if(S.sub=="admins")b=`<div class="sheet"><h3>Adminlar</h3>${S.admins.map(a=>`<div class="kv"><span>${a.super?"Asosiy":"Admin"}</span><b>${esc(a.name||"Ismi noma'lum")}${a.username?" @"+esc(a.username):""}<br><small>ID ${a.tg_id}</small>${a.super?"":` <button class="d" data-act="admdel" data-id="${a.tg_id}" style="padding:4px 10px;margin-left:6px">Olib tashlash</button>`}</b></div>`).join("")}</div>
+  if(S.sub=="admins")b=`<div class="sheet"><h3>Adminlar</h3>${S.admins.map(a=>`<div class="kv adm"><span>${a.super?"Asosiy":"Admin"}</span><b>${esc(a.name||"Ismi noma'lum")}${a.username?" @"+esc(a.username):""}<br><small>ID ${a.tg_id}</small>${a.super?"":` <button class="d" data-act="admdel" data-id="${a.tg_id}" style="padding:4px 10px;margin-left:6px">Olib tashlash</button>`}</b></div>`).join("")}</div>
 <div class="sheet"><h3>Admin qo'shish</h3><label for="aw">Telegram ID yoki @username</label><input id="aw" placeholder="123456789 yoki @username" autocomplete="off"><div class="hint">@username ishlashi uchun u botga bir marta /start bosgan bo'lishi kerak.</div><div class="acts"><button data-act="admadd">Admin qilish</button></div></div>`;
   if(S.sub=="backup")b=`<div class="sheet"><h3>Zaxira nusxa</h3><div class="hint">Barcha kurslar, arizalar, to'lovlar va kartalar bazasini fayl qilib chatingizga yuboradi.</div><div class="acts"><button data-act="backup">💾 Chatga yuborish</button></div></div>`;
   return seg+b;

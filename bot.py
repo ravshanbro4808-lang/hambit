@@ -198,16 +198,41 @@ def fdm(s):
     if m: return f"{cap(UZM[int(m[2]) - 1])} {m[1]} oyigacha"
     r = fdd(s)
     return f"{r} gacha" if r != s else s
+import calendar
+def reg_end(c):
+    s = str(c.get("reg_until") or "").strip()
+    m = re.match(r"^(\d{4})-(\d\d)-(\d\d)$", s)
+    try:
+        if m: return datetime(int(m[1]), int(m[2]), int(m[3])).date()
+        m = re.match(r"^(\d{4})-(\d\d)$", s)
+        if m: return datetime(int(m[1]), int(m[2]), calendar.monthrange(int(m[1]), int(m[2]))[1]).date()
+    except ValueError: pass
+    return None
+def reg_left(c):
+    e = reg_end(c)
+    return (e - datetime.now(TZ).date()).days if e else None
+def reg_closed(c):
+    d = reg_left(c); return d is not None and d < 0
+def left_txt(c):
+    d = reg_left(c)
+    if d is None: return ""
+    return "🔒 Ro'yxat yopilgan" if d < 0 else ("🔥 Bugun oxirgi kun!" if d == 0 else f"⏳ Ro'yxatga {d} kun qoldi")
+LINE = "━━━━━━━━━━━━━━━"
 def kv(e, k, v): return f"{e} {k}: {E(str(v))}\n" if str(v or "").strip() else ""
 def card(c, admin=False):
-    t = f"📚 <b>{E(c['title'])}</b> ({E(c['lang'])})\n"
-    t += kv("🎯", "Daraja", c.get("levels")) + f"👥 Guruh kodi: <b>{E(c['grp'])}</b>\n"
-    t += kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime")) + kv("🧭", "Format", FMT_L.get(c.get("fmt"), "")) + (kv("📍", "Manzil", c.get("address")) if c.get("fmt") in ("oflayn", "aralash") else "")
-    t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat oxirgi sanasi", fdm(c.get("reg_until")))
-    t += kv("🖥", "Platforma", c.get("platform")) + kv("💰", "Narx", c.get("price"))
+    fl = "🇰🇷" if "koreys" in (c.get("lang") or "").lower() else "🇬🇧"
+    t = f"📚 <b>{E(c['title'])}</b>\n{fl} {E(c.get('lang') or '')}  ·  👥 Guruh: <b>{E(c['grp'])}</b>\n"
+    lt = left_txt(c)
+    if lt: t += f"<b>{lt}</b>\n"
+    t += LINE + "\n"
+    t += kv("🎯", "Daraja", c.get("levels")) + kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime"))
+    t += kv("🧭", "Format", FMT_L.get(c.get("fmt"), "")) + (kv("📍", "Manzil", c.get("address")) if c.get("fmt") in ("oflayn", "aralash") else "")
+    t += kv("🚀", "Boshlanadi", fdd(c.get("starts"))) + kv("📝", "Ro'yxat", fdm(c.get("reg_until")))
+    t += kv("🖥", "Platforma", c.get("platform"))
+    if c.get("price"): t += f"💰 Narx: <b>{E(c['price'])}</b>\n"
     inf, lrn = info_html(c.get("info")), info_html(c.get("learn"))
-    if inf: t += "\n<b>📋 Kurs haqida</b>\n" + inf + "\n"
-    if lrn: t += "\n<b>🎓 Kursda nimalar o'rgatiladi</b>\n" + lrn
+    if inf: t += f"\n{LINE}\n<b>📋 KURS HAQIDA</b>\n\n" + inf + "\n"
+    if lrn: t += f"\n{LINE}\n<b>🎓 KURSDA NIMALAR O'RGATILADI</b>\n\n" + lrn + "\n"
     return t
 
 APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.channel, c.ltime, c.place, c.platform, c.starts, c.fmt, c.address "
@@ -246,7 +271,7 @@ PAY_LABEL = {None: "To'lov qilinmagan", "kutilmoqda": "Tekshirilmoqda", "tasdiql
 PAY_ICON = {None: "⚪️", "kutilmoqda": "⏳", "tasdiqlandi": "✅", "rad etildi": "❌"}
 
 def accepted_text(a):
-    return (f"✅ <b>Ariza qabul qilindi!</b>\n📚 {E(a.get('title') or '?')}\n👥 Guruh kodi: <b>{E(a.get('grp') or '')}</b>\n\n"
+    return (f"✅ <b>Ariza qabul qilindi!</b>\n{LINE}\n📚 {E(a.get('title') or '?')}\n👥 Guruh kodi: <b>{E(a.get('grp') or '')}</b>\n{LINE}\n\n"
             "Keyingi qadam — 💳 to'lov qilish. To'lovingiz tasdiqlangach, kanal havolasi shu yerga yuboriladi "
             "va kanalga o'zingiz qo'shilasiz.")
 def pay_kb(aid): return IM(inline_keyboard=[[IB(text="💳 To'lov qilish", callback_data=f"pay:{aid}")]])
@@ -376,7 +401,7 @@ async def courses(c: CallbackQuery):
 async def course(c: CallbackQuery):
     r = rows("SELECT * FROM courses WHERE id=?", (int(c.data[2:]),))
     if not r: return await c.answer("Kurs topilmadi")
-    rowsb = [[IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{r[0]['id']}")]]
+    rowsb = [[IB(text="🔒 Ro'yxat yopilgan", callback_data="closed")] if reg_closed(r[0]) else [IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{r[0]['id']}")]]
     if os.path.exists(cert_path(r[0]["id"])): rowsb.append([IB(text="👨‍🏫 O'qituvchi sertifikati", callback_data=f"cert:{r[0]['id']}")])
     rowsb.append([IB(text="⬅️ Kurslar ro'yxati", callback_data="courses")])
     await c.message.answer(card(r[0]), reply_markup=IM(inline_keyboard=rowsb)); await c.answer()
@@ -387,8 +412,13 @@ async def cert(c: CallbackQuery):
     if not os.path.exists(path): return await c.answer("Sertifikat topilmadi", show_alert=True)
     await c.message.answer_photo(FSInputFile(path), caption="👨‍🏫 O'qituvchi sertifikati"); await c.answer()
 
+@dp.callback_query(F.data == "closed")
+async def closed_cb(c: CallbackQuery): await c.answer("Bu kursga ro'yxatdan o'tish yopilgan", show_alert=True)
+
 @dp.callback_query(F.data.startswith("ap:"))
 async def ap(c: CallbackQuery, state: FSMContext):
+    _c = rows("SELECT * FROM courses WHERE id=?", (int(c.data[3:]),))
+    if _c and reg_closed(_c[0]): return await c.answer("Bu kursga ro'yxatdan o'tish yopilgan", show_alert=True)
     await state.set_state(Apply.name); await state.update_data(cid=int(c.data[3:]))
     await c.message.answer("Ism va familiyangizni yozing:"); await c.answer()
 
@@ -591,10 +621,10 @@ async def apps(c: CallbackQuery):
     if not rs: await c.message.answer("Hozircha arizalar yo'q."); return await c.answer()
     def one(r):
         p = last_pay(r["id"]); st = p["status"] if p else None
-        return (f"<b>#{r['id']}</b> {'✅' if r['status'] != 'yangi' else '🆕'} {E(r['title'] or '?')} — {E(r['grp'] or '')}\n"
-                f"👤 {E(r['name'])}\n📞 {E(r['phone'])}\n🕒 {fdate(r['created'])} · {E(cap(r['src']))}\n"
+        return (f"{'✅' if r['status'] != 'yangi' else '🆕'} <b>Ariza #{r['id']}</b>\n📚 {E(r['title'] or '?')} — <b>{E(r['grp'] or '')}</b>\n"
+                f"👤 {E(r['name'])}\n📞 {E(r['phone'])}\n🕒 {fdate(r['created'])}\n📲 Manba: {E(cap(r['src']))}\n"
                 f"{PAY_ICON[st]} To'lov: {PAY_LABEL[st]}\n💬 <a href=\"{link(r['username'], r['tg_id'])}\">Telegramdan yozish</a>")
-    t = "\n\n".join(one(r) for r in rs)
+    t = ("\n" + LINE + "\n").join(one(r) for r in rs)
     kb = [[IB(text=f"✅ #{r['id']} ko'rildi", callback_data=f"ok:{r['id']}")] for r in rs if r["status"] == "yangi"]
     await c.message.answer(t, reply_markup=IM(inline_keyboard=kb) if kb else None); await c.answer()
 
@@ -807,12 +837,14 @@ async def api_courses(r):
     u = auth(r); a = is_admin(u["id"]); every = r.query.get("all") and a
     rs = rows("SELECT * FROM courses" + ("" if every else " WHERE active=1"))
     for x in rs:
-        x["lines"] = info_lines(x["info"]); x["learn_lines"] = info_lines(x.get("learn", "")); x["cert"] = os.path.exists(cert_path(x["id"]))
+        x["lines"] = info_lines(x["info"]); x["learn_lines"] = info_lines(x.get("learn", "")); x["cert"] = os.path.exists(cert_path(x["id"])); x["left"] = reg_left(x); x["closed"] = reg_closed(x)
         if not a: x.pop("channel", None)      # kanal havolasi faqat adminga ko'rinadi
     return web.json_response(rs)
 @R.post("/api/apply")
 async def api_apply(r):
     u = auth(r); d = await r.json()
+    _c = rows("SELECT * FROM courses WHERE id=?", (int(d["course_id"]),))
+    if _c and reg_closed(_c[0]): return err_("Bu kursga ro'yxatdan o'tish yopilgan")
     name, phone = str(d["name"]).strip()[:80], str(d["phone"]).strip()[:30]
     if not name or not phone: return err_("Ism va telefonni yozing")
     aid, new = await make_app(int(d["course_id"]), u, name, phone, "Mini ilova")
