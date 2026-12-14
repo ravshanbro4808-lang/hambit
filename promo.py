@@ -1,5 +1,5 @@
 """E'lon tayyorlash: rasm (Pillow) + matn (Gemini). Rasmdagi faktlar bazadan olinadi."""
-import io, os, re, logging
+import io, os, re, json, base64, logging
 import aiohttp
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -160,6 +160,55 @@ def poster(c, facts, price, seats, deadline, username, photo=None, taught=("", [
     out = io.BytesIO(); img.convert("RGB").save(out, "PNG", optimize=True)
     return out.getvalue()
 
+async def gemini(key, model, parts, config=None, timeout=60):
+    """Gemini javobining bo'laklari. Xato bo'lsa RuntimeError (o'zbekcha izoh bilan)."""
+    if not key: raise RuntimeError("Railway'da GEMINI_API_KEY qo'shilmagan")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body = {"contents": [{"role": "user", "parts": parts}]}
+    if config: body["generationConfig"] = config
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as s:
+            async with s.post(url, headers={"x-goog-api-key": key}, json=body) as r:
+                status, j = r.status, await r.json(content_type=None)
+    except Exception as e:
+        log.warning("Gemini ulanish xatosi: %s", e)
+        raise RuntimeError("Gemini javob bermadi, birozdan keyin qayta urinib ko'ring")
+    if status != 200:
+        log.warning("Gemini %s %s: %s", model, status, str(j)[:300])
+        why = {429: "limit tugagan yoki to'lov (billing) yoqilmagan", 403: "kalitga ruxsat yo'q yoki billing yoqilmagan",
+               404: "model topilmadi", 400: "so'rov yoki API kalit noto'g'ri"}.get(status, "server xatosi")
+        raise RuntimeError(f"Gemini: {why} ({status}, {model})")
+    try: return [p for p in j["candidates"][0]["content"]["parts"] if not p.get("thought")]
+    except (KeyError, IndexError, TypeError): raise RuntimeError("Gemini bu so'rovga javob bermadi, boshqacha yozib ko'ring")
+
+def img_part(raw):
+    mime = "image/png" if raw[:4] == b"\x89PNG" else "image/jpeg"
+    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(raw).decode()}}
+
+async def ask_json(key, model, prompt, image=None):
+    parts = [{"text": prompt}] + ([img_part(image)] if image else [])
+    out = await gemini(key, model, parts, {"responseMimeType": "application/json"})
+    t = "".join(p.get("text", "") for p in out).strip()
+    t = re.sub(r"^```(?:json)?|```$", "", t).strip()
+    try: j = json.loads(t)
+    except ValueError: j = None
+    if not isinstance(j, dict): raise RuntimeError("Gemini javobini o'qib bo'lmadi, qayta urinib ko'ring")
+    return j
+
+async def make_image(key, model, prompt, image=None):
+    """Rasmni ko'rsatma bo'yicha o'zgartiradi (rasm berilmasa, yangisini chizadi). JPEG baytlari."""
+    parts = ([img_part(image)] if image else []) + [{"text": prompt}]
+    out = await gemini(key, model, parts, {"responseModalities": ["TEXT", "IMAGE"]}, 150)
+    for p in out:
+        d = p.get("inlineData") or p.get("inline_data")
+        if d: return jpeg(base64.b64decode(d["data"]))
+    raise RuntimeError("Gemini rasm qaytarmadi. " + "".join(p.get("text", "") for p in out)[:200])
+
+def jpeg(raw, side=1600):
+    im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+    im.thumbnail((side, side)); out = io.BytesIO(); im.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
 async def ai_text(key, model, c):
     """Sarlavha va qisqa tanishtiruv. Kalit yo'q yoki xato bo'lsa None."""
     if not key: return None
@@ -170,17 +219,8 @@ async def ai_text(key, model, c):
         "havola yozma (ularni tizim o'zi qo'shadi). Berilmagan narsani (chegirma, kafolat, natija, o'qituvchi "
         "tajribasi) to'qima. Markdown va HTML ishlatma.\n\n"
         f"Markaz: Haeron Academy\nKurs: {c.get('title')}\nTil: {c.get('lang')}\nDaraja: {c.get('levels')}\n"
-        f"Kurs haqida: {c.get('info')}\nO'rgatiladi: {c.get('learn')}")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        f"Kurs haqida: {c.get('info_text')}\n{c.get('info')}\nO'rgatiladi: {c.get('learn_text')}\n{c.get('learn')}")
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=45)) as s:
-            async with s.post(url, headers={"x-goog-api-key": key},
-                              json={"contents": [{"parts": [{"text": prompt}]}]}) as r:
-                j = await r.json()
-                if r.status != 200:
-                    log.warning("Gemini %s: %s", r.status, str(j)[:300]); return None
-        parts = j["candidates"][0]["content"]["parts"]
-        t = "".join(p.get("text", "") for p in parts if not p.get("thought")).replace("**", "").strip()
-        return t[:450] or None
-    except Exception:
-        log.exception("Gemini xatosi"); return None
+        parts = await gemini(key, model, [{"text": prompt}], timeout=45)
+        return "".join(p.get("text", "") for p in parts).replace("**", "").strip()[:450] or None
+    except RuntimeError: return None
