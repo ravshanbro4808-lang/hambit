@@ -150,7 +150,10 @@ def init():
     run("PRAGMA journal_mode=WAL")
     run("""CREATE TABLE IF NOT EXISTS courses(id INTEGER PRIMARY KEY, title TEXT, lang TEXT, levels TEXT,
         grp TEXT, price TEXT, schedule TEXT, info TEXT, active INTEGER DEFAULT 1)""")
-    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until", "fmt", "address", "learn", "lim", "hold_h"): add_col("courses", col, "TEXT DEFAULT ''")
+    for col in ("ltime", "place", "platform", "channel", "starts", "reg_until", "fmt", "address", "learn", "lim", "hold_h", "hold_min"): add_col("courses", col, "TEXT DEFAULT ''")
+    # eski "soat" ko'rinishidagi muddatni daqiqaga o'tkazish (bir marta)
+    run("UPDATE courses SET hold_min=CAST(CAST(hold_h AS INTEGER)*60 AS TEXT) WHERE COALESCE(hold_min,'')='' AND CAST(hold_h AS INTEGER)>0")
+    run("UPDATE courses SET hold_h=''")
     run("CREATE TABLE IF NOT EXISTS admins(tg_id INTEGER PRIMARY KEY)")
     run("""CREATE TABLE IF NOT EXISTS apps(id INTEGER PRIMARY KEY, course_id INTEGER, tg_id INTEGER, username TEXT,
         name TEXT, phone TEXT, src TEXT, status TEXT DEFAULT 'yangi', created TEXT DEFAULT CURRENT_TIMESTAMP)""")
@@ -185,13 +188,16 @@ def resolve_user(txt):
     return None
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
-CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "fmt", "address", "info", "learn", "lim", "hold_h"]
-FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"), ("lim", "🪑 Joylarga limit belgilash"), ("hold_h", "⏰ To'lov muddati (soat)"),
+CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "fmt", "address", "info", "learn", "lim", "hold_min"]
+FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"), ("lim", "🪑 Joylarga limit belgilash"), ("hold_min", "⏰ To'lov muddati"),
           ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi sanasi"), ("fmt", "Dars formati"), ("address", "Manzil"), ("platform", "Platforma"),
           ("info", "Kurs haqida ma'lumot"), ("learn", "Kursda nimalar o'rgatiladi")]
 LANGS = ["Koreys tili", "Ingliz tili"]
 def insert_course(d):
-    return run(f"INSERT INTO courses({','.join(CKEYS)}) VALUES({','.join('?' * len(CKEYS))})", [str(d.get(k) or "")[:1500] for k in CKEYS])
+    # yangi raqam: o'chirilgan kursning arizalari/kartalari yangi kursga o'tib qolmasin
+    nid = rows("SELECT MAX(n) m FROM (SELECT MAX(id) n FROM courses UNION ALL SELECT MAX(course_id) FROM apps UNION ALL SELECT MAX(course_id) FROM cards)")[0]["m"]
+    return run(f"INSERT INTO courses(id,{','.join(CKEYS)}) VALUES({','.join('?' * (len(CKEYS) + 1))})",
+               [(nid or 0) + 1] + [str(d.get(k) or "")[:1500] for k in CKEYS])
 
 UZM = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
 def fdd(s):
@@ -237,7 +243,40 @@ def norm_lim(s):
     if s in ("", "-", "0"): return ""
     return str(int(s)) if s.isdigit() and len(s) < 5 else None
 def limit_of(c): return int(norm_lim(c.get("lim")) or 0)
-def hours_of(c): return int(norm_lim(c.get("hold_h")) or 24)
+MAX_HOLD = 365 * 1440
+def hold_of(c):
+    """To'lov muddati daqiqada. Bo'sh = 24 soat, 0 = joy avtomatik bo'shatilmaydi."""
+    s = str((c or {}).get("hold_min") or "").strip()
+    return int(s) if s.isdigit() else 1440
+def dur_txt(m):
+    d, r = divmod(int(m), 1440); h, mi = divmod(r, 60)
+    return " ".join(f"{v} {n}" for v, n in ((d, "kun"), (h, "soat"), (mi, "daqiqa")) if v)
+def parse_dur(s):
+    """'1 kun 2 soat 30 daqiqa', '0', '-' (= 24 soat). Tushunarsiz bo'lsa None."""
+    s = str(s or "").strip().lower()
+    if s in ("", "-"): return ""
+    if s == "0": return "0"
+    rx = r"(\d{1,4})\s*(kun|soat|daqiqa|minut|min)"
+    found = re.findall(rx, s)
+    if not found or re.sub(rx, "", s).strip(" ,"): return None
+    total = sum(int(n) * {"kun": 1440, "soat": 60}.get(u, 1) for n, u in found)
+    return str(total) if total <= MAX_HOLD else None
+def norm_date(s):
+    """'5-yanvar' yoki '05.01.2027' -> '2027-01-05'. Boshqa matn o'zgarmaydi."""
+    t = str(s or "").strip().lower()
+    today = datetime.now(TZ).date()
+    try:
+        m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", t)
+        if m: return datetime(int(m[3]), int(m[2]), int(m[1])).date().isoformat()
+        m = re.fullmatch(r"(\d{1,2})[\s\-]*([a-z]+)(?:\s+(\d{4}))?", t)
+        if m and m[2] in UZM:
+            d = datetime(int(m[3] or today.year), UZM.index(m[2]) + 1, int(m[1])).date()
+            if not m[3] and d < today: d = d.replace(year=d.year + 1)
+            return d.isoformat()
+    except ValueError: pass
+    return str(s or "").strip()
+def drop_holds(cid):
+    if not hold_of(course_of(cid)): run("UPDATE apps SET hold_until=0 WHERE course_id=?", (cid,))
 def now_ts(): return int(time.time())
 def fts(t): return datetime.fromtimestamp(t, TZ).strftime("%d.%m.%Y %H:%M")
 def has_pay(aid, *st):
@@ -259,17 +298,18 @@ def lim_error(cid, lim):
     return ""
 def course_of(cid): return (rows("SELECT * FROM courses WHERE id=?", (cid,)) or [None])[0]
 def think_text(c):
-    return (f"⚠️ <b>Diqqat:</b> ro'yxatdan o'tsangiz, joy sizga {hours_of(c)} soatga band qilinadi. "
+    return (f"⚠️ <b>Diqqat:</b> ro'yxatdan o'tsangiz, joy sizga {dur_txt(hold_of(c))}ga band qilinadi. "
             "Shu vaqt ichida to'lov qilmasangiz, joyingiz bo'shatiladi. O'ylab ro'yxatdan o'ting.")
 def hold_note(a, c):
-    if not (c and limit_of(c) and a.get("hold_until")): return ""
-    return (f"⚠️ <b>Eslatma:</b> {hours_of(c)} soat ichida to'lov qilmasangiz, joyingiz bo'shatiladi.\n"
+    if not (c and limit_of(c) and hold_of(c) and a.get("hold_until")): return ""
+    return (f"⚠️ <b>Eslatma:</b> {dur_txt(hold_of(c))} ichida to'lov qilmasangiz, joyingiz bo'shatiladi.\n"
             f"⏰ Oxirgi muddat: <b>{fts(a['hold_until'])}</b>")
 def pay_block(a):
+    if not course_of(a["course_id"]): return "Bu kurs o'chirilgan. Pul o'tkazmang."
     if gone(a): return "Joyingiz bo'shatilgan. Pul o'tkazmang — avval qayta ro'yxatdan o'ting."
     return ""
 def set_hold(aid, c):
-    t = now_ts() + hours_of(c) * 3600 if c and limit_of(c) else 0
+    t = now_ts() + hold_of(c) * 60 if c and limit_of(c) and hold_of(c) else 0
     run("UPDATE apps SET hold_until=?, released=0 WHERE id=?", (t, aid))
 
 async def tell(uid, text, kb=None):
@@ -294,7 +334,7 @@ async def sweep():
          "(SELECT 1 FROM payments p WHERE p.app_id=a.id AND p.status IN ('tasdiqlandi','kutilmoqda'))")
     for a in rows(q):
         c = course_of(a["course_id"])
-        if not limit_of(c):
+        if not limit_of(c) or not hold_of(c):
             if a["hold_until"]: run("UPDATE apps SET hold_until=0 WHERE id=?", (a["id"],))
         elif not a["hold_until"]:
             set_hold(a["id"], c)
@@ -306,7 +346,7 @@ async def sweep_loop():
     while True:
         try: await sweep()
         except Exception: log.exception("Joylarni tekshirishda xato")
-        await asyncio.sleep(60)
+        await asyncio.sleep(20)
 
 LINE = "━━━━━━━━━━━━━━━"
 def kv(e, k, v): return f"{e} {k}: {E(str(v))}\n" if str(v or "").strip() else ""
@@ -329,7 +369,7 @@ def card(c, admin=False):
     if lrn: t += f"\n{LINE}\n<b>🎓 KURSDA NIMALAR O'RGATILADI</b>\n\n" + lrn + "\n"
     return t
 
-APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.lim, c.hold_h, c.channel, c.ltime, c.place, c.platform, c.starts, c.fmt, c.address "
+APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.lim, c.hold_min, c.channel, c.ltime, c.place, c.platform, c.starts, c.fmt, c.address "
            "FROM apps a LEFT JOIN courses c ON c.id=a.course_id ")
 def get_app(aid):
     r = rows(APP_SQL + "WHERE a.id=?", (aid,)); return r[0] if r else None
@@ -355,6 +395,10 @@ def save_cert(i, d):
         raw = base64.b64decode(img.split(",", 1)[1])
         if len(raw) > 4_000_000: raise ValueError("katta rasm")
         with open(cert_path(i), "wb") as f: f.write(raw)
+def delete_course(i):
+    run("DELETE FROM courses WHERE id=?", (i,)); run("DELETE FROM cards WHERE course_id=?", (i,))
+    for p in (cert_path(i), os.path.join(SHOTS, f"promo_{int(i)}.jpg")):
+        with contextlib.suppress(FileNotFoundError): os.remove(p)
 def is_online(c):
     f = str(c.get("fmt") or "")
     if f: return f != "oflayn"
@@ -551,7 +595,7 @@ async def ap(c: CallbackQuery, state: FSMContext):
     _old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (c.from_user.id, int(c.data[3:])))
     if _c and is_full(_c[0]) and not (_old and not gone(_old[0])): return await c.answer("Joylar tugadi", show_alert=True)
     await state.set_state(Apply.name); await state.update_data(cid=int(c.data[3:]))
-    if _c and limit_of(_c[0]): await c.message.answer(think_text(_c[0]))
+    if _c and limit_of(_c[0]) and hold_of(_c[0]): await c.message.answer(think_text(_c[0]))
     await c.message.answer("Ism va familiyangizni yozing:"); await c.answer()
 
 @dp.message(Apply.name)
@@ -692,6 +736,7 @@ async def nc_flow(m: Message, state: FSMContext):
         val = norm_lim(val)
         if val is None: return await m.answer("Faqat son yozing (masalan: 15) yoki «-».")
     if key in ("info", "learn"): val = fmt_info(val)
+    if key in ("starts", "reg_until"): val = norm_date(val)
     if key == "fmt": val = norm_fmt(val)
     d[key] = val
     j = i + 1
@@ -725,7 +770,7 @@ async def at(c: CallbackQuery):
     if is_admin(c.from_user.id): run("UPDATE courses SET active=1-active WHERE id=?", (int(c.data[3:]),)); await c.answer("Yangilandi")
 @dp.callback_query(F.data.startswith("ad:"))
 async def ad(c: CallbackQuery):
-    if is_admin(c.from_user.id): run("DELETE FROM courses WHERE id=?", (int(c.data[3:]),)); await c.answer("O'chirildi")
+    if is_admin(c.from_user.id): delete_course(int(c.data[3:])); await c.answer("O'chirildi")
 
 # kursni tahrirlash
 @dp.callback_query(F.data.startswith("ed:"))
@@ -743,7 +788,8 @@ async def ef(c: CallbackQuery, state: FSMContext):
         kb = [[IB(text=("🇰🇷 " if n == 0 else "🇬🇧 ") + t, callback_data=f"elg:{i}:{n}") for n, t in enumerate(LANGS)]]
         await c.message.answer("Tilni tanlang:", reply_markup=IM(inline_keyboard=kb)); return await c.answer()
     await state.set_state(EditField.val); await state.update_data(i=int(i), k=k)
-    hint = "\n(Tozalash uchun «-» yozing)" if k in ("channel", "ltime", "starts", "reg_until", "place", "platform", "schedule", "levels", "lim", "hold_h") else ""
+    hint = "\n(Tozalash uchun «-» yozing)" if k in ("channel", "ltime", "starts", "reg_until", "place", "platform", "schedule", "levels", "lim") else ""
+    if k == "hold_min": hint = "\n(Masalan: 1 kun 2 soat 30 daqiqa. «0» — joy bo'shatilmaydi, «-» — 24 soat)"
     await c.message.answer(f"Yangi qiymatni yozing — {dict(FIELDS)[k]}:{hint}"); await c.answer()
 
 @dp.callback_query(F.data.startswith("elg:"))
@@ -762,12 +808,17 @@ async def ef_val(m: Message, state: FSMContext):
         if v is None: return await m.answer("Havola noto'g'ri. https://t.me/... yoki @kanal yozing, yoki «-».")
     elif k in ("info", "learn"): v = fmt_info(v)
     elif k == "fmt": v = norm_fmt(v)
-    elif k in ("lim", "hold_h"):
+    elif k == "hold_min":
+        v = parse_dur(v)
+        if v is None: return await m.answer("Tushunmadim. Masalan: 1 kun 2 soat 30 daqiqa, yoki 0.")
+    elif k in ("starts", "reg_until"): v = "" if v == "-" else norm_date(v)
+    elif k == "lim":
         v = norm_lim(v)
         if v is None: return await m.answer("Faqat son yozing yoki «-».")
         if k == "lim" and lim_error(d["i"], v): return await m.answer("⛔️ " + lim_error(d["i"], v))
     elif v == "-": v = ""
     await state.clear(); run(f"UPDATE courses SET {k}=? WHERE id=?", (v[:1500], d["i"]))
+    if k == "hold_min": drop_holds(d["i"])
     if k in ("fmt", "address"):
         r = rows("SELECT fmt, address FROM courses WHERE id=?", (d["i"],))[0]
         run("UPDATE courses SET place=? WHERE id=?", (place_of(r["fmt"], r["address"]), d["i"]))
@@ -928,7 +979,7 @@ def seat_info(cid):
         people.append({"id": a["id"], "name": a["name"], "phone": a["phone"], "state": seat_state(a),
                        "until": fts(a["hold_until"]) if a["hold_until"] and seat_state(a) == "hold" else "",
                        "link": link(a["username"], a["tg_id"])})
-    return {"id": cid, "title": c["title"], "grp": c["grp"], "lim": limit_of(c), "hours": hours_of(c),
+    return {"id": cid, "title": c["title"], "grp": c["grp"], "lim": limit_of(c), "hold": hold_of(c),
             "taken": len(people), "left": seats_left(c), "people": people,
             "counts": {k: sum(group_of(x["state"]) == k for x in people) for k in GROUPS}}
 async def seat_action(aid, act):
@@ -940,7 +991,7 @@ async def seat_action(aid, act):
     if gone(a): return "Bu joy allaqachon bo'shatilgan"
     if act == "extend":
         if has_pay(aid, "tasdiqlandi", "kutilmoqda") or not a["hold_until"]: return "Bu arizada muddat yo'q"
-        t = a["hold_until"] + hours_of(c) * 3600
+        t = a["hold_until"] + hold_of(c) * 60
         run("UPDATE apps SET hold_until=? WHERE id=?", (t, aid))
         await tell(a["tg_id"], f"⏰ To'lov muddatingiz uzaytirildi: <b>{fts(t)}</b> gacha.")
     elif act == "joined":
@@ -1182,7 +1233,7 @@ async def api_courses(r):
     u = auth(r); a = is_admin(u["id"]); every = r.query.get("all") and a
     rs = rows("SELECT * FROM courses" + ("" if every else " WHERE active=1"))
     for x in rs:
-        x["lines"] = info_lines(x["info"]); x["learn_lines"] = info_lines(x.get("learn", "")); x["cert"] = os.path.exists(cert_path(x["id"])); x["left"] = reg_left(x); x["closed"] = reg_closed(x); x["seats"] = seats_left(x); x["full"] = x["seats"] == 0; x["hours"] = hours_of(x)
+        x["lines"] = info_lines(x["info"]); x["learn_lines"] = info_lines(x.get("learn", "")); x["cert"] = os.path.exists(cert_path(x["id"])); x["left"] = reg_left(x); x["closed"] = reg_closed(x); x["seats"] = seats_left(x); x["full"] = x["seats"] == 0; x["hold"] = hold_of(x); x["hold_txt"] = dur_txt(x["hold"])
         mine = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (u["id"], x["id"]))
         x["mine"] = bool(mine) and not gone(mine[0])
         if a: x["taken"] = taken(x["id"])
@@ -1204,7 +1255,7 @@ async def api_apply(r):
             await bot.send_message(u["id"], accepted_text(x) + "\n\n" + hold_note(x, course_of(x["course_id"])), reply_markup=pay_kb(aid))
     a = get_app(aid)
     until = fts(a["hold_until"]) if a["hold_until"] and not has_pay(aid, "tasdiqlandi", "kutilmoqda") else ""
-    return ok_(app_id=aid, new=new, until=until, hours=hours_of(a))
+    return ok_(app_id=aid, new=new, until=until, hold_txt=dur_txt(hold_of(a)))
 @R.get("/api/my")
 async def api_my(r):
     u = auth(r); out = []
@@ -1214,7 +1265,7 @@ async def api_my(r):
         why = pay_block(x) if st in (None, "rad etildi") else ""
         out.append({"id": x["id"], "title": x["title"], "grp": x["grp"], "price": x["price"], "created": fdate(x["created"]),
                     "ltime": x["ltime"], "place": x["place"], "platform": x["platform"], "pay": st, "channel": ch, "block": why, "course_id": x["course_id"], "released": gone(x) and st != "tasdiqlandi", "joined": bool(x["joined"]),
-                    "until": fts(x["hold_until"]) if x["hold_until"] else "", "hours": hours_of(x),
+                    "until": fts(x["hold_until"]) if x["hold_until"] else "", "hold_txt": dur_txt(hold_of(x)),
                     "cards": [{"id": k["id"], "number": k["number"], "holder": k["holder"]} for k in cards_for(x["course_id"])] if st in (None, "rad etildi") and not why else []})
     return web.json_response(out)
 @R.post("/api/pay")
@@ -1249,14 +1300,16 @@ async def api_new(r):
     v["fmt"] = norm_fmt(v["fmt"]) if v["fmt"] else "onlayn"
     if v["fmt"] != "onlayn" and not v["address"]: return err_("Oflayn dars o'tadigan aniq manzilni yozing")
     v["place"] = place_of(v["fmt"], v["address"])
-    v["lim"], v["hold_h"] = norm_lim(v["lim"]), norm_lim(v["hold_h"])
-    if v["lim"] is None or v["hold_h"] is None: return err_("Limit va muddatga faqat son yozing")
+    v["lim"] = norm_lim(v["lim"])
+    h = v["hold_min"]
+    if v["lim"] is None or (h and not (h.isdigit() and int(h) <= MAX_HOLD)): return err_("Limit va muddatga faqat son yozing (muddat 365 kundan oshmasin)")
     new = not d.get("id")
     if not new and lim_error(int(d["id"]), v["lim"]): return err_(lim_error(int(d["id"]), v["lim"]))
     if not new:
         run("UPDATE courses SET " + ",".join(f"{k}=?" for k in CKEYS) + " WHERE id=?", [v[k] for k in CKEYS] + [int(d["id"])])
     else:
         d["id"] = insert_course(v)
+    drop_holds(int(d["id"]))
     save_cert(int(d["id"]), d)
     if new: spawn_promo(u["id"], int(d["id"]))
     return ok_(new=new)
@@ -1284,7 +1337,7 @@ async def api_promo(r):
 @R.post("/api/admin/course/{i}/toggle")
 async def api_tg(r): adm(r); run("UPDATE courses SET active=1-active WHERE id=?", (int(r.match_info["i"]),)); return ok_()
 @R.delete("/api/admin/course/{i}")
-async def api_del(r): adm(r); run("DELETE FROM courses WHERE id=?", (int(r.match_info["i"]),)); return ok_()
+async def api_del(r): adm(r); delete_course(int(r.match_info["i"])); return ok_()
 @R.get("/api/admin/apps")
 async def api_apps(r):
     adm(r)
