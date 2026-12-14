@@ -343,6 +343,12 @@ nav button{min-width:0;padding-left:0;padding-right:0}
 .warn{grid-column:1/-1;margin:12px 0 4px;padding:12px 14px;border-radius:16px;background:var(--waitbg);color:var(--ink);font-size:14px;text-align:left;box-shadow:inset 0 0 0 1.5px var(--wait)}
 .stp{display:flex;gap:8px;align-items:center}.stp input{flex:1;text-align:center;font-weight:800}.stp button{flex:none;width:56px;font-size:24px}
 .bar{height:12px;border-radius:8px;background:var(--s1);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--red));transition:width .3s}
+.limbox{margin:16px 0 8px;padding:14px;border-radius:20px;background:var(--s1);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--blue) 40%,transparent)}
+.limbox h4{margin:0 0 4px;font:800 17px var(--hd)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin:14px 0 6px}
+.tiles .tile{flex-direction:column;gap:6px;min-height:78px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line),0 4px 0 var(--line)}
+.tiles .tile b{font:800 26px/1 var(--hd)}.tiles .tile.on{background:var(--blue);color:#fff;box-shadow:0 4px 0 var(--pe)}
+.tiles .wide{margin:0}
 </style></head><body>
 <header><div><h1>Haeron <span>Academy</span></h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
@@ -466,20 +472,20 @@ manage:()=>{
   return seg+b;
 }};
 
-const SEAT={hold:["w","⏳ Band"],check:["w","🔎 Tekshiruvda"],paid:["ok","💳 To'lagan"],joined:["ok","✅ Kanalda"]};
+const SG=[["joined","✅ Kanalda"],["check","🔎 Tekshiruvda"],["hold","❌ To'lamaganlar"]];
 function seatsView(v){
-  const d=v.d,n=d.counts,pc=d.lim?Math.min(100,Math.round(d.taken/d.lim*100)):0;
-  const step=(id,key,label,val,by)=>`<label for="${id}">${label}</label><div class="stp"><button class="s" data-act="sstep" data-k="${key}" data-by="-${by}" aria-label="Kamaytirish">−</button><input id="${id}" inputmode="numeric" value="${val||""}" placeholder="∞"><button class="s" data-act="sstep" data-k="${key}" data-by="${by}" aria-label="Oshirish">+</button></div>`;
+  const d=v.d,pc=d.lim?Math.min(100,Math.round(d.taken/d.lim*100)):0;
+  const list=d.people.filter(p=>(p.state=="paid"?"joined":p.state)==v.g);
+  const tile=([k,l])=>`<button class="tile${v.g==k?" on":""}${k=="hold"?" wide":""}" data-act="sgroup" data-g="${k}" aria-pressed="${v.g==k}"><span>${l}</span><b>${d.counts[k]}</b></button>`;
   return `<div class="sheet"><h3>Joylar: ${esc(d.title)} (${esc(d.grp)})</h3>
 <div class="amt"><span>${d.lim?"Bo'sh joy":"Band joy"}</span><b>${d.lim?d.left+" / "+d.lim:d.taken}</b></div>${d.lim?`<div class="bar"><i style="width:${pc}%"></i></div>`:""}
-<div class="facts">${[["⏳ Kutayotgan",n.hold],["🔎 Tekshiruvda",n.check],["💳 To'lagan",n.paid],["✅ Kanalda",n.joined]].map(([k,x])=>`<div class="fact"><div class="fk">${k}</div><div class="fv">${x}</div></div>`).join("")}</div>
-${step("sl","lim","O'quvchilar limiti",d.lim,1)}${step("sh","hold_h","To'lov muddati (soat)",d.hours,6)}
-<div class="acts"><button data-act="ssave">Saqlash</button><button class="s" data-act="sback">Orqaga</button></div></div>`
-  +(d.people.length?d.people.map(p=>`<div class="sheet"><div class="who"><span class="av">${esc((p.name||"?").trim().charAt(0).toUpperCase())}</span><h3 style="border:0;padding:0">${esc(p.name)}</h3></div>
-<div class="tags"><span class="st ${SEAT[p.state][0]}">${SEAT[p.state][1]}</span></div>${kv("Telefon",p.phone)}${kv("Muddat",p.until?p.until+" gacha":"")}
-<div class="acts"><button class="d" data-act="sdo" data-a="release" data-id="${p.id}">Bo'shatish</button>${p.state=="hold"&&p.until?`<button class="s" data-act="sdo" data-a="extend" data-id="${p.id}">Uzaytirish</button>`:""}${p.state=="paid"?`<button class="ok" data-act="sdo" data-a="joined" data-id="${p.id}">Kanalda deb belgilash</button>`:""}<button class="s" data-act="contact" data-u="${esc(p.link)}">Yozish</button></div></div>`).join(""):`<div class="hint">Hali hech kim joy band qilmagan.</div>`);
+<div class="tiles">${SG.map(tile).join("")}</div>
+<div class="acts"><button class="s" data-act="sback">Orqaga</button></div></div>`
+  +(!v.g?"":list.length?list.map(p=>`<div class="sheet"><div class="who"><span class="av">${esc((p.name||"?").trim().charAt(0).toUpperCase())}</span><h3 style="border:0;padding:0">${esc(p.name)}</h3></div>
+${kv("Telefon",p.phone)}${kv("Muddat",p.until?p.until+" gacha":"")}${p.state=="paid"?kv("Kanal","Hali qo'shilmagan"):""}
+<div class="acts"><button class="d" data-act="sdo" data-a="release" data-id="${p.id}">Bo'shatish</button>${p.state=="hold"&&p.until?`<button class="s" data-act="sdo" data-a="extend" data-id="${p.id}">Uzaytirish</button>`:""}${p.state=="paid"?`<button class="ok" data-act="sdo" data-a="joined" data-id="${p.id}">Kanalda deb belgilash</button>`:""}<button class="s" data-act="contact" data-u="${esc(p.link)}">Yozish</button></div></div>`).join(""):`<div class="hint">Bu bo'limda hozircha hech kim yo'q.</div>`);
 }
-async function openSeats(id){S.view={t:"seats",id,d:await api("/api/admin/seats/"+id)};render()}
+async function openSeats(id,g){S.view={t:"seats",id,g:g||"",d:await api("/api/admin/seats/"+id)};render()}
 
 /* ---- alohida ekranlar (forma, to'lov, ...) ---- */
 const VIEWS={
@@ -488,6 +494,7 @@ apply:v=>{const c=S.courses.find(x=>x.id==v.id)||{},u=tg.initDataUnsafe&&tg.init
   return `<div class="sheet"><h3>${esc(c.title)}</h3><div class="tags"><span class="tag lg">${esc(c.lang)}</span><span class="tag">Guruh ${esc(c.grp)}</span></div>
 <label for="n">Ism va familiya</label><input id="n" autocomplete="name" value="${esc([u.first_name,u.last_name].filter(Boolean).join(" "))}">
 <label for="p">Telefon raqam</label><input id="p" type="tel" placeholder="+998 90 123 45 67" autocomplete="tel">
+${c.lim?`<div class="warn">⚠️ <b>Diqqat:</b> joy sizga ${c.hours} soatga band qilinadi. Shu vaqt ichida to'lov qilmasangiz, joyingiz bo'shatiladi. O'ylab ro'yxatdan o'ting.</div>`:""}
 <div class="acts"><button data-act="asend">Yuborish</button><button class="s" data-act="vback">Bekor qilish</button></div></div>`},
 done:v=>`<div class="sheet" style="text-align:center"><div class="seal big">접수</div><h3 style="border:0">Ariza qabul qilindi</h3>
 <div class="tags" style="justify-content:center"><span class="tag lg">${esc(v.c?v.c.title:"")}</span><span class="tag">Guruh ${esc(v.c?v.c.grp:"")}</span></div>
@@ -515,8 +522,6 @@ ${f("t","Kurs nomi",c.title,"Korean 1.0")}
 ${f("lv","Mos darajalar",c.levels,"TOPIK 1-2 yoki A1-A2")}
 ${f("g","Guruh kodi",c.grp,"KB1, GB1, KBGB1")}
 ${f("pr","Narxi",c.price,"400 000 so'm/oy")}
-<label for="lm">O'quvchilar limiti</label><input id="lm" inputmode="numeric" value="${esc(c.lim||"")}" placeholder="15 (bo'sh qolsa cheklovsiz)" autocomplete="off"><div class="hint">Ro'yxatdan o'tganlar shu songa yetsa, joylar tugaydi.</div>
-<label for="hh">To'lov muddati (soat)</label><input id="hh" inputmode="numeric" value="${esc(c.hold_h||"")}" placeholder="24" autocomplete="off">
 ${f("sc","Dars kunlari",c.schedule,"Du / Chor / Juma")}
 ${f("tm","Dars soati",c.ltime,"19:00-20:30")}
 <label for="sd">Darslar boshlanadigan sana</label><input id="sd" type="date" value="${esc(c.starts||"")}">
@@ -526,6 +531,9 @@ ${f("tm","Dars soati",c.ltime,"19:00-20:30")}
 <div id="pfw" style="${fm0(c)=="oflayn"?"display:none":""}">${f("pf","Platforma",c.platform,"Zoom, Google Meet yoki Telegram")}</div>
 ${slots(c.info,c.lines,"Kurs haqida ma'lumot","info","i")}
 ${slots(c.learn,c.learn_lines,"Kursda nimalar o'rgatiladi","learn","l")}
+<div class="limbox"><h4>🪑 Joylarga limit belgilash</h4>
+${[["lm","Nechta o'quvchi olinadi",c.lim,1,"Cheklovsiz"],["hh","To'lov muddati (soat)",c.hold_h,6,"24"]].map(([id,l,val,by,ph])=>`<label for="${id}">${l}</label><div class="stp"><button type="button" class="s" data-act="sstep" data-i="${id}" data-by="-${by}" aria-label="Kamaytirish">−</button><input id="${id}" inputmode="numeric" value="${esc(val||"")}" placeholder="${ph}" autocomplete="off"><button type="button" class="s" data-act="sstep" data-i="${id}" data-by="${by}" aria-label="Oshirish">+</button></div>`).join("")}
+<div class="hint">Limitdan ortiq o'quvchi olinmaydi. Muddatida to'lamaganlarning joyi bo'shatiladi.</div></div>
 <label>O'qituvchi sertifikati (ixtiyoriy)</label>
 <label class="drop" for="cf" id="cfp">${v.cert?`<img src="${v.cert}" alt="Sertifikat">`:(c.cert&&!v.certDel?`<img data-cert="${c.id}" alt="Sertifikat">`:CERT_PH)}</label><input id="cf" class="vh" type="file" accept="image/*">
 <div class="acts" id="cfd" style="${v.cert||(c.cert&&!v.certDel)?"":"display:none"}"><button type="button" class="s" data-act="certdel">Sertifikatni olib tashlash</button></div>
@@ -624,9 +632,9 @@ csave:async()=>{
 },
 seats:async d=>{await openSeats(+d.id);window.scrollTo({top:0})},
 sback:()=>go("manage","courses"),
-sstep:async d=>{const cur=d.k=="lim"?S.view.d.lim:S.view.d.hours;await api("/api/admin/seats/"+S.view.id,"POST",{[d.k]:Math.max(1,cur+ +d.by)});await openSeats(S.view.id)},
-ssave:async()=>{await api("/api/admin/seats/"+S.view.id,"POST",{lim:$("sl").value,hold_h:$("sh").value});toast("Saqlandi ✓","ok");await openSeats(S.view.id)},
-sdo:async d=>{if(d.a=="release"&&!await ask("Bu o'quvchining joyi bo'shatilsinmi?"))return;await api(`/api/admin/seat/${d.id}/${d.a}`,"POST");hapN("success");await openSeats(S.view.id)},
+sstep:d=>{const i=$(d.i),cur=+i.value||(d.i=="hh"?24:0);i.value=Math.max(1,cur+ +d.by)},
+sgroup:d=>{S.view.g=d.g;render()},
+sdo:async d=>{if(d.a=="release"&&!await ask("Bu o'quvchining joyi bo'shatilsinmi?"))return;await api(`/api/admin/seat/${d.id}/${d.a}`,"POST");hapN("success");await openSeats(S.view.id,S.view.g)},
 cpromo:async d=>{await api(`/api/admin/course/${d.id}/promo`,"POST");toast("E'lon bot chatiga yuboriladi ✓","ok")},
 ctoggle:async d=>{await api(`/api/admin/course/${d.id}/toggle`,"POST");await go("manage","courses")},
 cdel:async d=>{if(!await ask("Kurs o'chirilsinmi?"))return;await api("/api/admin/course/"+d.id,"DELETE");await go("manage","courses")},

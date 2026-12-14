@@ -186,7 +186,7 @@ def resolve_user(txt):
 def link(username, uid): return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
 CKEYS = ["title", "lang", "levels", "grp", "price", "schedule", "ltime", "starts", "reg_until", "place", "platform", "fmt", "address", "info", "learn", "lim", "hold_h"]
-FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"), ("lim", "O'quvchilar limiti"), ("hold_h", "To'lov muddati (soat)"),
+FIELDS = [("title", "Kurs nomi"), ("lang", "Til"), ("levels", "Daraja"), ("grp", "Guruh kodi"), ("price", "Narx"), ("lim", "🪑 Joylarga limit belgilash"), ("hold_h", "⏰ To'lov muddati (soat)"),
           ("schedule", "Dars kunlari"), ("ltime", "Dars soati"), ("starts", "Boshlanish sanasi"), ("reg_until", "Ro'yxat oxirgi sanasi"), ("fmt", "Dars formati"), ("address", "Manzil"), ("platform", "Platforma"),
           ("info", "Kurs haqida ma'lumot"), ("learn", "Kursda nimalar o'rgatiladi")]
 LANGS = ["Koreys tili", "Ingliz tili"]
@@ -252,7 +252,15 @@ def seats_left(c):
     n = limit_of(c)
     return max(n - taken(c.get("id")), 0) if n else None
 def is_full(c): return seats_left(c) == 0
+def lim_error(cid, lim):
+    n = int(lim or 0); t = taken(cid)
+    if n and n < t:
+        return f"Hozir {t} ta joy band — limitni {n} qilib bo'lmaydi. Avval «To'lamaganlar»dan ortiqchasini bo'shating."
+    return ""
 def course_of(cid): return (rows("SELECT * FROM courses WHERE id=?", (cid,)) or [None])[0]
+def think_text(c):
+    return (f"⚠️ <b>Diqqat:</b> ro'yxatdan o'tsangiz, joy sizga {hours_of(c)} soatga band qilinadi. "
+            "Shu vaqt ichida to'lov qilmasangiz, joyingiz bo'shatiladi. O'ylab ro'yxatdan o'ting.")
 def hold_note(a, c):
     if not (c and limit_of(c) and a.get("hold_until")): return ""
     return (f"⚠️ <b>Eslatma:</b> {hours_of(c)} soat ichida to'lov qilmasangiz, joyingiz bo'shatiladi.\n"
@@ -543,6 +551,7 @@ async def ap(c: CallbackQuery, state: FSMContext):
     _old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (c.from_user.id, int(c.data[3:])))
     if _c and is_full(_c[0]) and not (_old and not gone(_old[0])): return await c.answer("Joylar tugadi", show_alert=True)
     await state.set_state(Apply.name); await state.update_data(cid=int(c.data[3:]))
+    if _c and limit_of(_c[0]): await c.message.answer(think_text(_c[0]))
     await c.message.answer("Ism va familiyangizni yozing:"); await c.answer()
 
 @dp.message(Apply.name)
@@ -756,6 +765,7 @@ async def ef_val(m: Message, state: FSMContext):
     elif k in ("lim", "hold_h"):
         v = norm_lim(v)
         if v is None: return await m.answer("Faqat son yozing yoki «-».")
+        if k == "lim" and lim_error(d["i"], v): return await m.answer("⛔️ " + lim_error(d["i"], v))
     elif v == "-": v = ""
     await state.clear(); run(f"UPDATE courses SET {k}=? WHERE id=?", (v[:1500], d["i"]))
     if k in ("fmt", "address"):
@@ -908,7 +918,8 @@ def seat_state(a):
     if has_pay(a["id"]): return "joined" if a["joined"] else "paid"
     if has_pay(a["id"], "kutilmoqda"): return "check"
     return "hold"
-STATE_L = {"joined": "✅ To'lagan, kanalda", "paid": "💳 To'lagan", "check": "🔎 Chek tekshirilmoqda", "hold": "⏳ Band", "off": "⌛️ Bo'shatilgan"}
+GROUPS = {"joined": "✅ Kanalda", "check": "🔎 Tekshiruvda", "hold": "❌ To'lamaganlar"}
+def group_of(state): return "joined" if state == "paid" else state   # to'laganlar «Kanalda» ro'yxatida
 def seat_info(cid):
     c = course_of(cid)
     if not c: return None
@@ -919,9 +930,7 @@ def seat_info(cid):
                        "link": link(a["username"], a["tg_id"])})
     return {"id": cid, "title": c["title"], "grp": c["grp"], "lim": limit_of(c), "hours": hours_of(c),
             "taken": len(people), "left": seats_left(c), "people": people,
-            "counts": {k: sum(x["state"] == k for x in people) for k in ("hold", "check", "paid", "joined")}}
-def change_seats(cid, key, value):
-    if key in ("lim", "hold_h"): run(f"UPDATE courses SET {key}=? WHERE id=?", (str(value) if value > 0 else "", cid))
+            "counts": {k: sum(group_of(x["state"]) == k for x in people) for k in GROUPS}}
 async def seat_action(aid, act):
     a = get_app(aid)
     if not a: return "Ariza topilmadi"
@@ -940,27 +949,36 @@ async def seat_action(aid, act):
     else: return "Noma'lum amal"
     return ""
 
-def seat_view(cid):
+def seat_view(cid, group=""):
     d = seat_info(cid); n = d["counts"]
     t = (f"🪑 <b>Joylar — {E(d['title'])} ({E(d['grp'])})</b>\n{LINE}\n"
-         f"Limit: <b>{d['lim'] or 'cheklovsiz'}</b> · Band: <b>{d['taken']}</b>" + (f" · Bo'sh: <b>{d['left']}</b>" if d["lim"] else "") +
-         f"\nTo'lov muddati: <b>{d['hours']} soat</b>\n"
-         f"⏳ Kutayotgan: {n['hold']} · 🔎 Tekshiruvda: {n['check']}\n💳 To'lagan: {n['paid']} · ✅ Kanalda: {n['joined']}\n{LINE}")
-    kb = [[IB(text="➖ Joy", callback_data=f"sl:{cid}:lim:-1"), IB(text="➕ Joy", callback_data=f"sl:{cid}:lim:1")],
-          [IB(text="➖ 6 soat", callback_data=f"sl:{cid}:hold_h:-6"), IB(text="➕ 6 soat", callback_data=f"sl:{cid}:hold_h:6")],
-          [IB(text="✏️ Limitni yozish", callback_data=f"ef:{cid}:lim"), IB(text="✏️ Muddatni yozish", callback_data=f"ef:{cid}:hold_h")]]
-    for i, x in enumerate(d["people"][:25], 1):
-        t += f"\n{i}. <b>{E(x['name'])}</b> — {STATE_L[x['state']]}" + (f" ({x['until']} gacha)" if x["until"] else "")
-        row = [IB(text=f"{i}. Bo'shatish", callback_data=f"sa:{x['id']}:release")]
-        if x["state"] == "hold" and x["until"]: row.append(IB(text="⏰ Uzaytirish", callback_data=f"sa:{x['id']}:extend"))
-        if x["state"] == "paid": row.append(IB(text="✅ Kanalda", callback_data=f"sa:{x['id']}:joined"))
-        kb.append(row)
-    if d["taken"] > 25: t += f"\n… yana {d['taken'] - 25} ta (hammasi mini ilovada)"
+         f"Limit: <b>{d['lim'] or 'belgilanmagan'}</b> · Band: <b>{d['taken']}</b>" + (f" · Bo'sh: <b>{d['left']}</b>" if d["lim"] else ""))
+    def btn(k): return IB(text=f"{GROUPS[k]}: {n[k]}", callback_data=f"sg:{cid}:{k}")
+    kb = [[btn("joined"), btn("check")], [btn("hold")]]
+    if group:
+        people = [x for x in d["people"] if group_of(x["state"]) == group]
+        t += f"\n{LINE}\n<b>{GROUPS[group]}</b>" + ("" if people else "\nHozircha hech kim yo'q.")
+        for i, x in enumerate(people[:25], 1):
+            t += f"\n{i}. <b>{E(x['name'])}</b> — {E(x['phone'])}"
+            if x["state"] == "paid": t += " (kanalga hali qo'shilmagan)"
+            if x["until"]: t += f" · {x['until']} gacha"
+            row = [IB(text=f"{i}. Bo'shatish", callback_data=f"sa:{x['id']}:release:{group}")]
+            if x["state"] == "hold" and x["until"]: row.append(IB(text="⏰ Uzaytirish", callback_data=f"sa:{x['id']}:extend:{group}"))
+            if x["state"] == "paid": row.append(IB(text="✅ Kanalda", callback_data=f"sa:{x['id']}:joined:{group}"))
+            kb.append(row)
+        if len(people) > 25: t += f"\n… yana {len(people) - 25} ta (hammasi mini ilovada)"
     return t[:4000], IM(inline_keyboard=kb)
 
-async def redraw(c, cid):
-    t, kb = seat_view(cid)
+async def redraw(c, cid, group=""):
+    t, kb = seat_view(cid, group)
     with contextlib.suppress(Exception): await c.message.edit_text(t, reply_markup=kb)
+
+@dp.callback_query(F.data.startswith("sg:"))
+async def sg_cb(c: CallbackQuery):
+    if not is_admin(c.from_user.id): return await c.answer()
+    _, cid, group = c.data.split(":")
+    if not course_of(int(cid)) or group not in GROUPS: return await c.answer("Topilmadi")
+    await c.answer(); await redraw(c, int(cid), group)
 
 @dp.callback_query(F.data.startswith("st:"))
 async def st_cb(c: CallbackQuery):
@@ -968,22 +986,13 @@ async def st_cb(c: CallbackQuery):
     if not course_of(int(c.data[3:])): return await c.answer("Kurs topilmadi")
     t, kb = seat_view(int(c.data[3:])); await c.message.answer(t, reply_markup=kb); await c.answer()
 
-@dp.callback_query(F.data.startswith("sl:"))
-async def sl_cb(c: CallbackQuery):
-    if not is_admin(c.from_user.id): return await c.answer()
-    _, cid, key, step = c.data.split(":"); x = course_of(int(cid))
-    if not x: return await c.answer("Kurs topilmadi")
-    if key == "lim": v = max(limit_of(x) + int(step), 1)
-    else: v = max(hours_of(x) + int(step), 1)
-    change_seats(int(cid), key, v); await c.answer("Saqlandi"); await redraw(c, int(cid))
-
 @dp.callback_query(F.data.startswith("sa:"))
 async def sa_cb(c: CallbackQuery):
     if not is_admin(c.from_user.id): return await c.answer()
-    _, aid, act = c.data.split(":"); a = get_app(int(aid))
+    _, aid, act, group = c.data.split(":"); a = get_app(int(aid))
     if not a: return await c.answer("Ariza topilmadi")
     err = await seat_action(int(aid), act)
-    await c.answer(err or "Bajarildi", show_alert=bool(err)); await redraw(c, a["course_id"])
+    await c.answer(err or "Bajarildi", show_alert=bool(err)); await redraw(c, a["course_id"], group)
 
 # o'quvchi kanalga qo'shilganda (bot kanalda admin bo'lishi kerak)
 @dp.chat_member(ChatMemberUpdatedFilter(member_status_changed=JOIN_TRANSITION))
@@ -1243,6 +1252,7 @@ async def api_new(r):
     v["lim"], v["hold_h"] = norm_lim(v["lim"]), norm_lim(v["hold_h"])
     if v["lim"] is None or v["hold_h"] is None: return err_("Limit va muddatga faqat son yozing")
     new = not d.get("id")
+    if not new and lim_error(int(d["id"]), v["lim"]): return err_(lim_error(int(d["id"]), v["lim"]))
     if not new:
         run("UPDATE courses SET " + ",".join(f"{k}=?" for k in CKEYS) + " WHERE id=?", [v[k] for k in CKEYS] + [int(d["id"])])
     else:
@@ -1264,15 +1274,6 @@ async def api_seats(r):
     adm(r); d = seat_info(int(r.match_info["i"]))
     if not d: raise web.HTTPNotFound()
     return web.json_response(d)
-@R.post("/api/admin/seats/{i}")
-async def api_seats_set(r):
-    adm(r); d = await r.json(); cid = int(r.match_info["i"])
-    for k in ("lim", "hold_h"):
-        if k in d:
-            v = norm_lim(d[k])
-            if v is None: return err_("Faqat son yozing")
-            change_seats(cid, k, int(v or 0))
-    return ok_()
 @R.post("/api/admin/seat/{i}/{act}")
 async def api_seat_act(r):
     adm(r); e = await seat_action(int(r.match_info["i"]), r.match_info["act"])
