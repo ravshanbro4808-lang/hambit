@@ -365,11 +365,7 @@ textarea.big{min-height:200px}
 .stk{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
 .stk input{flex:none;width:62px;margin:0;padding:6px;text-align:center;font-size:22px;border-color:var(--blue)}
 .stk button{flex:none;min-height:46px;min-width:46px;padding:4px;font-size:21px}
-.poster{margin:8px 0 12px}.poster img{display:block;width:100%;border-radius:16px;cursor:zoom-in}
-.chat{display:grid;gap:8px;margin:10px 0;max-height:46vh;overflow-y:auto}
-.msg{justify-self:start;max-width:88%;padding:10px 13px;border-radius:16px 16px 16px 4px;background:var(--s1);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
-.msg.me{justify-self:end;border-radius:16px 16px 4px 16px;background:var(--blue);color:#fff}
-.msg.typing{animation:pulse2 1.2s ease-in-out infinite;color:var(--mut)}
+.annimg{margin:10px 0}.annimg img{display:block;width:100%;border-radius:16px}
 label.btn{margin:0;font-size:15.5px;color:var(--ink)}
 </style></head><body>
 <header><div><h1>Haeron <span>Academy</span></h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
@@ -420,7 +416,7 @@ const fmtP=s=>{s=String(s??"").trim();if(/^\d[\d\s]*$/.test(s))s=s.replace(/\s/g
 const chips=s=>String(s??"").split(/[\/,;|]+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join("");
 const kv=(a,b,raw)=>(b||b===0)&&String(b).trim()?`<div class="kv"><span>${a}</span><b>${raw?b:esc(b)}</b></div>`:"";
 const empty=(h,t)=>`<div class="empty"><h3>${h}</h3>${t}</div>`;
-const PAY={null:["n","To'lov qilinmagan"],kutilmoqda:["w","Tekshirilmoqda"],tasdiqlandi:["ok","Tasdiqlangan"],"rad etildi":["no","Rad etilgan"]};
+const PAY={null:["n","To'lov qilinmagan"],kutilmoqda:["w","Tekshirilmoqda"],tasdiqlandi:["ok","Tasdiqlangan"],"rad etildi":["no","Rad etilgan"],eski:["n","Eski (joy bo'shatilgan)"]};
 const chipPay=s=>{const [c,t]=PAY[s]||PAY.null;return `<span class="st ${c}">${t}</span>`};
 const tgName=a=>a.username?"@"+esc(a.username):"username yo'q (ID: "+esc(a.tg_id)+")";
 
@@ -531,44 +527,25 @@ function writeSec(k,d){
   if(ins[0])ins[0].dispatchEvent(new Event("input",{bubbles:true}));
 }
 
-/* ---- e'lon studiyasi ---- */
-function studioView(v){
-  const d=v.d;
-  return `<div class="sheet"><h3>📣 E'lon: ${esc(v.title)}</h3>
-<div class="poster">${v.img?`<img src="${v.img}" alt="E'lon rasmi" data-act="bigimg">`:`<div class="sk"></div>`}</div>
-<div class="acts"><label class="btn" for="sph">📷 ${d.photo?"Rasmni almashtirish":"O'z rasmimni qo'shish"}</label>${d.undo?`<button class="s" data-act="stset" data-k="undo">↩️ Oldingi rasm</button>`:""}${d.photo?`<button class="s" data-act="stset" data-k="remove">🗑 Rasmni olib tashlash</button>`:""}</div><input id="sph" class="vh" type="file" accept="image/*">
-${d.photo?`<div class="seg" style="margin-top:8px">${[["poster","Dizayn ichida"],["photo","Rasmning o'zi"]].map(([k,l])=>`<button class="${d.mode==k?"on":""}" data-act="stmode" data-v="${k}">${l}</button>`).join("")}</div>`:""}
-<label for="scap">Rasm ostidagi kirish matni</label><textarea id="scap" rows="5" maxlength="450" placeholder="Bo'sh qolsa, Gemini o'zi yozadi">${esc(d.caption)}</textarea>
-<div class="hint">Narx, sana, joylar va kursning to'liq matni o'zi qo'shiladi.</div></div>
-<div class="sheet"><h3>✨ Gemini bilan suhbat</h3>
-${d.ai?"":`<div class="warn">Railway'da GEMINI_API_KEY qo'shilmagan.</div>`}
-<div class="chat">${d.history.length?d.history.map(h=>`<div class="msg ${h.r=="admin"?"me":""}">${esc(h.t)}</div>`).join(""):`<div class="hint">Masalan: «Rasmning fonini Seul ko'chasiga almashtir», «Sarlavhani qisqaroq qil», «Matnni quvnoqroq yoz».</div>`}${v.wait?`<div class="msg me">${esc(v.wait)}</div><div class="msg typing">Gemini ishlayapti…</div>`:""}</div>
-<textarea id="smsg" rows="3" maxlength="1500" placeholder="Nimani o'zgartiramiz?">${esc(v.draft||"")}</textarea>
-<div class="acts"><button data-act="stchat" ${v.wait?"disabled":""}>Yuborish</button></div></div>
-<div class="acts x"><button class="ok wide" data-act="stsend">📤 Tayyor e'lonni bot chatiga yuborish</button><button class="s" data-act="stset" data-k="reset">Matnni boshidan boshlash</button><button class="s" data-act="sback">Orqaga</button></div>`;
-}
-const stView=id=>S.view&&S.view.t==="studio"&&S.view.id===id?S.view:null;
-async function stImage(id){
-  try{const r=await fetch(`/api/admin/studio/${id}/image`,{headers:{"X-Init":tg.initData}});if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob()),v=stView(id);if(v){v.img=u;const p=document.querySelector(".poster");if(p)p.innerHTML=`<img src="${u}" alt="E'lon rasmi" data-act="bigimg">`}}
-  catch(e){toast("Rasm yuklanmadi","err")}
-}
-function stPaint(){const v=S.view;if(!v||v.t!=="studio")return;const m=$("smsg");if(m&&!v.wait)v.draft=m.value;const y=scrollY;render();window.scrollTo({top:y,behavior:"instant"})}
-async function stAct(act,body){
-  const v=S.view,id=v.id;
-  const cap=$("scap").value.trim();
-  if(cap!==v.d.caption&&!body.reset)await api(`/api/admin/studio/${id}/set`,"POST",{caption:cap});
-  const d=await api(`/api/admin/studio/${id}/${act}`,"POST",body);
-  if(stView(id)){v.d=d;v.wait="";stPaint();await stImage(id)}
-}
-async function openStudio(id){
-  const d=await api("/api/admin/studio/"+id),c=S.courses.find(x=>x.id==id)||{};
-  S.view={t:"studio",id,d,title:c.title||"",img:""};render();window.scrollTo({top:0});stImage(id);
-}
+setInterval(async()=>{
+  const v=S.view;if(!v||v.t!=="seats"||document.hidden)return;
+  try{
+    const d=await api("/api/admin/seats/"+v.id);
+    if(S.view!==v||JSON.stringify(d)===JSON.stringify(v.d))return;
+    v.d=d;const y=scrollY;render();window.scrollTo({top:y,behavior:"instant"});
+  }catch(e){}
+},3000);
 
 /* ---- alohida ekranlar (forma, to'lov, ...) ---- */
 const VIEWS={
 seats:v=>seatsView(v),
-studio:v=>studioView(v),
+ann:v=>`<div class="sheet"><h3>📣 E'lon: ${esc((S.courses.find(x=>x.id==v.id)||{}).title||"")}</h3>
+<div class="hint">O'z rasmingiz va matningizni qo'shing. Bo'sh qoldirsangiz, e'lon o'zi tayyorlanadi.</div>
+${v.img?`<div class="annimg"><img src="${v.img}" alt="E'lon rasmi"></div>`:""}
+<div class="acts x"><label class="btn wide" for="aimg">📷 ${v.img?"Rasmni almashtirish":"Rasm qo'shish"}</label>${v.img?`<button class="s wide" data-act="annclear">🗑 Rasmni olib tashlash</button>`:""}</div><input id="aimg" class="vh" type="file" accept="image/*">
+<label for="atext">E'lon matni</label><textarea id="atext" rows="10" maxlength="3500" placeholder="Matningizni shu yerga yozing yoki qo'ying">${esc(v.text)}</textarea>
+<div class="hint">Ro'yxatdan o'tish havolasi oxiriga o'zi qo'shiladi.</div>
+<div class="acts"><button data-act="annsend">📤 Bot chatiga yuborish</button><button class="s" data-act="vback">Orqaga</button></div></div>`,
 apply:v=>{const c=S.courses.find(x=>x.id==v.id)||{},u=tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
   return `<div class="sheet"><h3>${esc(c.title)}</h3><div class="tags"><span class="tag lg">${esc(c.lang)}</span><span class="tag">Guruh ${esc(c.grp)}</span></div>
 <label for="n">Ism va familiya</label><input id="n" autocomplete="name" value="${esc([u.first_name,u.last_name].filter(Boolean).join(" "))}">
@@ -628,14 +605,13 @@ function durHint(){const h=$("durh");if(!h)return;const m=durMin();h.textContent
 /* ---- chizish ---- */
 function nav(){
   const t=[["courses","📚 Kurslar"]];
-  if(S.admin)t.push(["apps","📥 Arizalar",S.counts.apps],["pays","💳 To'lovlar",S.counts.pays],["manage","⚙️ Boshqaruv"]);else t.push(["my","📋 Arizalarim"]);
+  if(S.admin)t.push(["my","📋 Arizalarim"],["apps","📥 Arizalar",S.counts.apps],["pays","💳 To'lovlar",S.counts.pays],["manage","⚙️ Boshqaruv"]);else t.push(["my","📋 Arizalarim"]);
   const nv=$("nav"),ix=t.findIndex(x=>S.tab==x[0]&&!S.view);nv.style.setProperty("--n",t.length);nv.style.setProperty("--i",Math.max(ix,0));nv.classList.toggle("none",ix<0);nv.innerHTML=t.map(([k,l,n])=>`<button class="${S.tab==k&&!S.view?"on":""}" data-act="go" data-k="${k}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||""}</svg></i><span>${l.slice(l.indexOf(" ")+1)}</span>${n?`<span class="bdg">${n}</span>`:""}</button>`).join("");
 }
 function render(){
   nav();
   $("v").innerHTML=S.view?VIEWS[S.view.t](S.view):PAGES[S.tab]();
   durHint();
-  const ch=document.querySelector(".chat");if(ch)ch.scrollTop=ch.scrollHeight;
   document.querySelectorAll("img[data-cert]").forEach(async im=>{try{const r=await fetch("/api/cert/"+im.dataset.cert,{headers:{"X-Init":tg.initData}});if(!r.ok)throw 0;im.src=URL.createObjectURL(await r.blob())}catch(e){im.alt="Yuklanmadi"}});
   document.querySelectorAll("img[data-shot]").forEach(async im=>{
     try{const r=await fetch("/api/admin/shot/"+im.dataset.shot,{headers:{"X-Init":tg.initData}});if(!r.ok)throw 0;im.src=URL.createObjectURL(await r.blob())}catch(e){im.alt="Yuklanmadi"}
@@ -672,7 +648,10 @@ asend:async()=>{
   const n=$("n").value.trim(),p=$("p").value.trim();
   if(!n||!p){bad();return toast("Ism va telefonni to'ldiring","err")}
   const j=await api("/api/apply","POST",{course_id:S.view.id,name:n,phone:p});
-  S.view={t:"done",c:S.courses.find(x=>x.id==S.view.id),app_id:j.app_id,until:j.until,hold_txt:j.hold_txt};S.my=[];hapN("success");render();window.scrollTo({top:0});burst();
+  const cid=S.view.id;S.my=[];hapN("success");
+  if(S.admin){S.tab="manage";S.sub="courses";await load("manage");await openSeats(cid,"hold");nav();toast("Ro'yxatga olindi: «To'lamaganlar»da ✓","ok")}
+  else{await go("my");toast("Ariza qabul qilindi. Endi to'lov qiling ✓","ok")}
+  burst();
 },
 tomy:()=>go("my"),
 payfromdone:async()=>{S.my=await api("/api/my");A.openpay({id:S.view.app_id})},
@@ -717,23 +696,16 @@ csave:async()=>{
   if(b.fmt!="onlayn"&&!b.address){bad();return toast("Oflayn dars o'tadigan aniq manzilni yozing","err")}
   const j=await api("/api/admin/course","POST",b);hapN("success");toast(j.new?"Saqlandi ✓ E'lon chatingizga yuboriladi":"Saqlandi ✓","ok");await go("manage","courses");
 },
-seats:async d=>{await openSeats(+d.id);window.scrollTo({top:0})},
+seats:async d=>{await openSeats(+d.id,"hold");window.scrollTo({top:0})},
 sback:()=>go("manage","courses"),
 sstep:d=>{const i=$(d.i),n=Math.max(0,(+i.value||0)+ +d.by);i.value=d.i=="lm"?(n||""):n;durHint()},
 never:()=>{["dk","ds","dm"].forEach(i=>$(i).value=0);durHint()},
-sgroup:d=>{S.view.g=S.view.g==d.g?"":d.g;S.view.open=0;render()},
+sgroup:d=>{S.view.g=d.g;S.view.open=0;render()},
 sperson:d=>{S.view.open=S.view.open==d.id?0:+d.id;render()},
 sdo:async d=>{if(d.a=="release"&&!await ask("Bu o'quvchining joyi bo'shatilsinmi?"))return;await api(`/api/admin/seat/${d.id}/${d.a}`,"POST");hapN("success");await openSeats(S.view.id,S.view.g,S.view.open)},
-cpromo:d=>openStudio(+d.id),
-stchat:async()=>{
-  const v=S.view,m=$("smsg").value.trim();if(!m)return toast("Xabar yozing","err");
-  if(v.wait)return;v.wait=m;v.draft="";$("smsg").value="";render();document.querySelector(".typing").scrollIntoView({block:"center"});
-  try{await stAct("chat",{message:m})}catch(e){v.wait="";v.draft=m;if(S.view===v)render();throw e}
-},
-stmode:d=>stAct("set",{mode:d.v}),
-stset:async d=>{if(d.k=="reset"&&!await ask("Suhbat va o'zgartirilgan matnlar o'chirilsinmi?"))return;await stAct("set",{[d.k]:true})},
-stsend:async()=>{const v=S.view,cap=$("scap").value.trim();if(cap!==v.d.caption){v.d=await api(`/api/admin/studio/${v.id}/set`,"POST",{caption:cap})}await api(`/api/admin/course/${v.id}/promo`,"POST");hapN("success");toast("E'lon bot chatiga yuboriladi ✓","ok")},
-bigimg:()=>{$("lb").innerHTML='<img src="'+S.view.img+'" alt="E\'lon">';$("lb").classList.add("on")},
+cpromo:d=>{S.view={t:"ann",id:+d.id,img:"",text:""};render();window.scrollTo({top:0})},
+annclear:()=>{S.view.text=$("atext").value;S.view.img="";render()},
+annsend:async()=>{const v=S.view;await api(`/api/admin/course/${v.id}/promo`,"POST",{image:v.img,text:$("atext").value.trim()});hapN("success");toast("E'lon bot chatiga yuboriladi ✓","ok");S.view=null;render()},
 stk:d=>{$(d.i).value=d.v},
 aitext:async d=>{
   const k=d.k,q=$(k+"_ask").value.trim();if(!q)return toast("Gemini'ga nima qilishni yozing","err");
@@ -785,7 +757,7 @@ function burst(){
 function shrink(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const s=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.82))};im.onerror=()=>rej(new Error("Rasm ochilmadi"));im.src=u})}
 document.addEventListener("change",async e=>{
   const t=e.target;
-  if(t.id==="sph"&&t.files&&t.files[0]&&S.view&&S.view.t==="studio"){try{toast("Rasm yuklanmoqda…");await stAct("photo",{image:await shrink(t.files[0])})}catch(err){toast(err.message,"err")}}
+  if(t.id==="aimg"&&t.files&&t.files[0]&&S.view&&S.view.t==="ann"){try{const v=S.view,img=await shrink(t.files[0]);if(S.view===v){v.text=$("atext").value;v.img=img;render()}}catch(err){toast("Rasm ochilmadi","err")}}
   if(t.id==="cf"&&t.files&&t.files[0]&&S.view&&S.view.t==="cform"){try{S.view.cert=await shrink(t.files[0]);S.view.certDel=false;$("cfp").innerHTML=`<img src="${S.view.cert}" alt="Sertifikat">`;$("cfd").style.display=""}catch(err){toast(err.message,"err")}}
   if(t.id==="shot"&&t.files&&t.files[0]&&S.view&&S.view.t==="pay"){try{S.view.img=await shrink(t.files[0]);render()}catch(err){toast(err.message,"err")}}
 });
@@ -803,8 +775,6 @@ document.addEventListener("input",e=>{
 (async()=>{
   try{S.admin=(await api("/api/me")).admin}
   catch(e){$("v").innerHTML=empty("Telegram ichidan oching","Ilova faqat Telegram bot orqali ishlaydi.");return}
-  await go("courses");
-  const sid=+new URLSearchParams(location.search).get("studio");
-  if(sid&&S.admin){await go("manage","courses");try{await openStudio(sid)}catch(e){toast(e.message,"err")}}
+  go("courses");
 })();
 </script></body></html>

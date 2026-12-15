@@ -1,5 +1,5 @@
 """E'lon tayyorlash: rasm (Pillow) + matn (Gemini). Rasmdagi faktlar bazadan olinadi."""
-import io, os, re, json, base64, logging
+import io, os, re, json, logging
 import aiohttp
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -181,28 +181,14 @@ async def gemini(key, model, parts, config=None, timeout=60):
     try: return [p for p in j["candidates"][0]["content"]["parts"] if not p.get("thought")]
     except (KeyError, IndexError, TypeError): raise RuntimeError("Gemini bu so'rovga javob bermadi, boshqacha yozib ko'ring")
 
-def img_part(raw):
-    mime = "image/png" if raw[:4] == b"\x89PNG" else "image/jpeg"
-    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(raw).decode()}}
-
-async def ask_json(key, model, prompt, image=None):
-    parts = [{"text": prompt}] + ([img_part(image)] if image else [])
-    out = await gemini(key, model, parts, {"responseMimeType": "application/json"})
+async def ask_json(key, model, prompt):
+    out = await gemini(key, model, [{"text": prompt}], {"responseMimeType": "application/json"})
     t = "".join(p.get("text", "") for p in out).strip()
     t = re.sub(r"^```(?:json)?|```$", "", t).strip()
     try: j = json.loads(t)
     except ValueError: j = None
     if not isinstance(j, dict): raise RuntimeError("Gemini javobini o'qib bo'lmadi, qayta urinib ko'ring")
     return j
-
-async def make_image(key, model, prompt, image=None):
-    """Rasmni ko'rsatma bo'yicha o'zgartiradi (rasm berilmasa, yangisini chizadi). JPEG baytlari."""
-    parts = ([img_part(image)] if image else []) + [{"text": prompt}]
-    out = await gemini(key, model, parts, {"responseModalities": ["TEXT", "IMAGE"]}, 150)
-    for p in out:
-        d = p.get("inlineData") or p.get("inline_data")
-        if d: return jpeg(base64.b64decode(d["data"]))
-    raise RuntimeError("Gemini rasm qaytarmadi. " + "".join(p.get("text", "") for p in out)[:200])
 
 def jpeg(raw, side=1600):
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")

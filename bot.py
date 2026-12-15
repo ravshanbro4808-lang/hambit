@@ -29,7 +29,6 @@ PORT = int(env("PORT", "8080"))
 TZ = timezone(timedelta(hours=5))                # Toshkent vaqti
 AI_KEY = env("GEMINI_API_KEY")                   # e'lon matni uchun (ixtiyoriy)
 AI_MODEL = env("GEMINI_MODEL") or "gemini-3.8-flash"
-IMG_MODEL = env("GEMINI_IMAGE_MODEL") or "gemini-nano-banana-3"   # pullik model
 bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
 dp = Dispatcher()
 E = html.escape
@@ -391,7 +390,7 @@ APP_SQL = ("SELECT a.*, c.title, c.grp, c.price, c.lim, c.hold_min, c.channel, c
 def get_app(aid):
     r = rows(APP_SQL + "WHERE a.id=?", (aid,)); return r[0] if r else None
 def last_pay(aid):
-    r = rows("SELECT * FROM payments WHERE app_id=? ORDER BY id DESC LIMIT 1", (aid,)); return r[0] if r else None
+    r = rows("SELECT * FROM payments WHERE app_id=? AND status!='eski' ORDER BY id DESC LIMIT 1", (aid,)); return r[0] if r else None
 def cards_for(course_id):
     return rows("SELECT * FROM cards WHERE course_id IN (?,0) ORDER BY course_id DESC, id", (course_id,))
 FMT_L = {"onlayn": "Onlayn", "oflayn": "Oflayn", "aralash": "Aralash (onlayn + oflayn)"}
@@ -414,7 +413,7 @@ def save_cert(i, d):
         with open(cert_path(i), "wb") as f: f.write(raw)
 def delete_course(i):
     run("DELETE FROM courses WHERE id=?", (i,)); run("DELETE FROM cards WHERE course_id=?", (i,))
-    for p in (cert_path(i), promo_photo(i), promo_photo(i, "_prev"), studio_path(i)):
+    for p in (cert_path(i), promo_photo(i)):
         with contextlib.suppress(FileNotFoundError): os.remove(p)
 def is_online(c):
     f = str(c.get("fmt") or "")
@@ -448,6 +447,8 @@ async def make_app(course_id, user, name, phone, src):
     if old:   # bo'shatilgan ariza qayta tiklanadi
         aid = old[0]["id"]
         run("UPDATE apps SET name=?, phone=?, username=?, src=?, status='yangi', joined=0 WHERE id=?", (name, phone, un, src, aid))
+        # eski joyning to'lovlari tarixda qoladi, lekin yangi joy uchun qayta to'lanadi
+        run("UPDATE payments SET status='eski' WHERE app_id=? AND status IN ('tasdiqlandi','rad etildi')", (aid,))
     else:
         aid = run("INSERT INTO apps(course_id,tg_id,username,name,phone,src) VALUES(?,?,?,?,?,?)",
                   (course_id, user["id"], un, name, phone, src))
@@ -1073,22 +1074,9 @@ async def joined_channel(ev: ChatMemberUpdated):
     for x in match: run("UPDATE apps SET joined=1 WHERE id=?", (x["id"],))
 
 # ---- e'lon ----
-def promo_photo(cid, kind=""): return os.path.join(SHOTS, f"promo_{int(cid)}{kind}.jpg")
-def studio_path(cid): return os.path.join(SHOTS, f"studio_{int(cid)}.json")
-def studio(cid):
-    try:
-        with open(studio_path(cid), encoding="utf-8") as f: return json.load(f)
-    except (OSError, ValueError): return {}
-def studio_save(cid, st):
-    with open(studio_path(cid), "w", encoding="utf-8") as f: json.dump(st, f, ensure_ascii=False)
-def read_file(path):
-    if not os.path.exists(path): return None
-    with open(path, "rb") as f: return f.read()
+def promo_photo(cid): return os.path.join(SHOTS, f"promo_{int(cid)}.jpg")
 def set_photo(cid, raw):
-    """Yangi rasmni qo'yadi, oldingisini «ortga qaytarish» uchun saqlaydi."""
-    cur, prev = promo_photo(cid), promo_photo(cid, "_prev")
-    if os.path.exists(cur): os.replace(cur, prev)
-    with open(cur, "wb") as f: f.write(raw)
+    with open(promo_photo(cid), "wb") as f: f.write(raw)
 def taught(c):
     """(sarlavha, bandlar) — rasmda nimalar chiqishi."""
     for key, head in (("learn", "Nimalar o'rgatiladi"), ("info", "Kurs haqida")):
@@ -1096,19 +1084,18 @@ def taught(c):
         if t: return head, t
     return "", []
 
-async def render(c, st):
-    """E'lon rasmi: tayyor dizayn yoki rasmning o'zi. Narx, sana, joylar doim bazadan olinadi."""
-    photo = read_file(promo_photo(c["id"]))
-    if photo and st.get("mode") == "photo": return photo, "elon.jpg"
+async def render(c):
+    """E'lon rasmi. Narx, sana va joylar bazadan olinadi."""
+    photo = None
+    if os.path.exists(promo_photo(c["id"])):
+        with open(promo_photo(c["id"]), "rb") as f: photo = f.read()
     me = await bot.me()
     facts = [("Dars kunlari", c.get("schedule")), ("Dars soati", c.get("ltime")),
              ("Daraja", c.get("levels")), ("Format", FMT_L.get(c.get("fmt"), "").split(" (")[0])]
     seats = f"{seats_left(c)} ta joy qoldi" if limit_of(c) else ""
     dl = f"Ro'yxat: {fdm(c['reg_until'])}" if c.get("reg_until") else ""
-    head, items = taught(c)
-    png = await asyncio.to_thread(promo.poster, dict(c, title=st.get("title") or c["title"]), facts, c.get("price"), seats, dl,
-                                  me.username, photo, (st.get("head") or head, st.get("items") or items), reg_start(c))
-    return png, "elon.png"
+    return await asyncio.to_thread(promo.poster, c, facts, c.get("price"), seats, dl, me.username, photo,
+                                   taught(c), reg_start(c))
 
 def u16(x): return len(x.encode("utf-16-le")) // 2          # Telegram shunday sanaydi
 def promo_texts(c, intro, username):
@@ -1125,30 +1112,43 @@ def promo_texts(c, intro, username):
     room = max(1000 - u16(html.unescape(body + tail)), 0)
     return "\n\n".join((E(intro[:room]), body, tail)), chunks(full + "\n\n" + tail) if full else []
 
-async def send_promo(chat_id, cid):
+async def send_own(chat_id, c, text, image):
+    """Admin o'zi bergan rasm/matn o'zgartirilmaydi, faqat ro'yxatdan o'tish havolasi qo'shiladi."""
+    me = await bot.me()
+    tail = E(f"✍️ Ro'yxatdan o'tish:\nhttps://t.me/{me.username}?start=c{c['id']}")
+    full = "\n\n".join(x for x in (E(text), tail) if x)
+    png = image or await render(c)
+    short = u16(html.unescape(full)) <= 1020
+    await bot.send_photo(chat_id, BufferedInputFile(png, "elon.jpg" if image else "elon.png"), caption=full if short else tail)
+    if not short:
+        for t in chunks(full): await bot.send_message(chat_id, t)
+    await bot.send_message(chat_id, "👆 E'lon tayyor. Kanalga yo'naltiring (forward).")
+
+async def send_promo(chat_id, cid, text="", image=None):
     r = rows("SELECT * FROM courses WHERE id=?", (cid,))
     if not r: return
     c = r[0]
+    if text or image:
+        try: return await send_own(chat_id, c, text, image)
+        except Exception:
+            log.exception("E'lon yuborilmadi")
+            return await bot.send_message(chat_id, "❌ E'lonni yuborib bo'lmadi. Qayta urinib ko'ring.")
     if is_full(c) or reg_closed(c):
         return await bot.send_message(chat_id, "Bu kursda ro'yxat yopiq yoki joylar tugagan, shuning uchun e'lon tayyorlanmadi.")
     wait = await bot.send_message(chat_id, "⏳ E'lon tayyorlanmoqda...")
     try:
         me = await bot.me()
-        st = studio(cid)
-        intro = st.get("caption") or await promo.ai_text(AI_KEY, AI_MODEL, c)
+        intro = await promo.ai_text(AI_KEY, AI_MODEL, c)
         c = (rows("SELECT * FROM courses WHERE id=?", (cid,)) or [c])[0]
-        st = studio(cid)
-        if intro and not st.get("caption"): st["caption"] = intro; studio_save(cid, st)
-        data, name = await render(c, st)
+        png = await render(c)
         cap_, more = promo_texts(c, intro, me.username)
-        await bot.send_photo(chat_id, BufferedInputFile(data, name), caption=cap_)
+        await bot.send_photo(chat_id, BufferedInputFile(png, "elon.png"), caption=cap_)
         for t in more: await bot.send_message(chat_id, t)
         note = "👆 E'lon tayyor. Kanalga yo'naltiring (forward)."
         if more: note += f"\nKurs matni uzun, shuning uchun rasm ostidagidan tashqari yana {len(more)} ta xabar bor — hammasini belgilab yo'naltiring."
         if not intro: note += "\n\n⚠️ Matn tayyor shablondan olindi: " + ("sun'iy intellekt javob bermadi." if AI_KEY else "Railway'da GEMINI_API_KEY qo'shilmagan.")
         kb = [[IB(text="🔄 Qayta yozish", callback_data=f"pr:{cid}"), IB(text="📷 O'z rasmim bilan", callback_data=f"pp:{cid}")]]
         if os.path.exists(promo_photo(cid)): kb.append([IB(text="🗑 Rasmimni olib tashlash", callback_data=f"px:{cid}")])
-        if BASE: kb.append([IB(text="✨ Gemini bilan o'zgartirish", web_app=WebAppInfo(url=f"{BASE}/app?studio={cid}"))])
         await bot.send_message(chat_id, note, reply_markup=IM(inline_keyboard=kb))
     except Exception:
         log.exception("E'lon tayyorlanmadi")
@@ -1156,54 +1156,14 @@ async def send_promo(chat_id, cid):
     finally:
         with contextlib.suppress(Exception): await wait.delete()
 
-async def studio_chat(cid, msg):
-    """Admin yozgan gapga Gemini javob beradi va e'lonni (matn, sarlavha, bandlar, rasm) o'zgartiradi."""
-    c, st = course_of(cid), studio(cid)
-    head, items = taught(c)
-    now = {"title": st.get("title") or c["title"], "head": st.get("head") or head,
-           "items": (st.get("items") or items)[:6], "caption": st.get("caption") or ""}
-    hist = st.get("history", [])[-12:]
-    photo = read_file(promo_photo(cid))
-    prompt = (
-        "Sen Haeron Academy (til o'quv markazi) e'lon dizayneri va SMM yordamchisisan. Admin bilan o'zbek tilida "
-        "(lotin yozuvida) qisqa va samimiy gaplashasan. Faqat JSON qaytar, kalitlari:\n"
-        '"reply": adminga javob (nima qilganing yoki savolga javob);\n'
-        '"title": rasmdagi yangi kurs sarlavhasi yoki null;\n"head": rasmdagi bandlar sarlavhasi yoki null;\n'
-        '"items": rasmdagi bandlar (6 tagacha qisqa satr) yoki null;\n'
-        '"caption": rasm ostidagi kirish matni (450 belgigacha) yoki null;\n'
-        '"photo_prompt": admin rasmni o\'zgartirishni yoki yangi rasm chizishni so\'rasa, rasm modeli uchun inglizcha aniq ko\'rsatma, aks holda null. '
-        "Rasmdagi odamlarning yuzini o'zgartirmaslikni ko'rsatmaga qo'sh, agar admin boshqacha demasa.\n"
-        "O'zgarmaydigan maydon null bo'lsin. Narx, sana, soat va joy soni bazadan avtomatik olinadi: ularni o'zgartira olmaysan, "
-        "buni so'rasa kursni tahrirlashga yo'nalt. Chegirma, kafolat yoki natijani o'ylab topma.\n\n"
-        f"Kurs: {c['title']} ({c.get('lang')})\nKurs haqida: {c.get('info_text')}\n{c.get('info')}\n"
-        f"Hozirgi e'lon: {json.dumps(now, ensure_ascii=False)}\nAdmin rasmi: {'bor (ilova qilingan)' if photo else 'yuklanmagan'}\n"
-        "Oldingi suhbat:\n" + "\n".join(f"{h['r']}: {h['t']}" for h in hist) + f"\nadmin: {msg}")
-    j = await promo.ask_json(AI_KEY, AI_MODEL, prompt, photo)
-    reply = str(j.get("reply") or "Tayyor.")[:900]
-    new = {}
-    for k, n in (("title", 90), ("head", 50), ("caption", 450)):
-        if isinstance(j.get(k), str) and j[k].strip(): new[k] = j[k].strip()[:n]
-    if isinstance(j.get("items"), list):
-        new["items"] = [str(x).strip()[:80] for x in j["items"] if str(x).strip()][:6]
-    pic = None
-    if isinstance(j.get("photo_prompt"), str) and j["photo_prompt"].strip():
-        try: pic = await promo.make_image(AI_KEY, IMG_MODEL, j["photo_prompt"], photo)
-        except RuntimeError as e: reply += f"\n\n⚠️ Rasm o'zgarmadi. {e}"
-    c, st = course_of(cid), studio(cid)
-    st.update(new)
-    if pic: set_photo(cid, pic)
-    st["history"] = (st.get("history", []) + [{"r": "admin", "t": msg}, {"r": "gemini", "t": reply}])[-30:]
-    studio_save(cid, st)
-
 TASKS = set()
-def spawn_promo(chat_id, cid):
-    t = asyncio.create_task(send_promo(chat_id, cid)); TASKS.add(t); t.add_done_callback(TASKS.discard)
+def spawn_promo(chat_id, cid, text="", image=None):
+    t = asyncio.create_task(send_promo(chat_id, cid, text, image)); TASKS.add(t); t.add_done_callback(TASKS.discard)
 
 @dp.callback_query(F.data.startswith("pr:"))
 async def promo_cb(c: CallbackQuery):
     if not is_admin(c.from_user.id): return await c.answer()
-    i = int(c.data[3:]); st = studio(i); st.pop("caption", None); studio_save(i, st)
-    await c.answer(); spawn_promo(c.message.chat.id, i)
+    await c.answer(); spawn_promo(c.message.chat.id, int(c.data[3:]))
 
 @dp.callback_query(F.data.startswith("pp:"))
 async def promo_ask(c: CallbackQuery, state: FSMContext):
@@ -1415,50 +1375,14 @@ async def api_seat_act(r):
     return err_(e) if e else ok_()
 @R.post("/api/admin/course/{i}/promo")
 async def api_promo(r):
-    u = adm(r); spawn_promo(u["id"], int(r.match_info["i"])); return ok_()
-def studio_course(r):
-    c = course_of(int(r.match_info["i"]))
-    if not c: raise web.HTTPNotFound()
-    return c
-def studio_state(cid):
-    st = studio(cid)
-    return {"ok": True, "history": st.get("history", []), "caption": st.get("caption", ""), "mode": st.get("mode", "poster"),
-            "photo": os.path.exists(promo_photo(cid)), "undo": os.path.exists(promo_photo(cid, "_prev")), "ai": bool(AI_KEY)}
-BUSY = set()
-@R.get("/api/admin/studio/{i}")
-async def api_studio(r):
-    adm(r); c = studio_course(r); return web.json_response(studio_state(c["id"]))
-@R.get("/api/admin/studio/{i}/image")
-async def api_studio_img(r):
-    adm(r); c = studio_course(r); data, name = await render(c, studio(c["id"]))
-    return web.Response(body=data, content_type="image/png" if name.endswith("png") else "image/jpeg", headers={"Cache-Control": "no-store"})
-@R.post("/api/admin/studio/{i}/{act}")
-async def api_studio_act(r):
-    adm(r); c = studio_course(r); cid = c["id"]; act = r.match_info["act"]; d = await r.json()
-    if cid in BUSY: return err_("Gemini hali ishlayapti, biroz kuting")
-    if act == "chat":
-        msg = str(d.get("message", "")).strip()[:1500]
-        if not msg: return err_("Xabar yozing")
-        BUSY.add(cid)
-        try: await studio_chat(cid, msg)
-        except RuntimeError as e: return err_(str(e))
-        finally: BUSY.discard(cid)
-    elif act == "photo":
-        img = str(d.get("image", ""))
-        try: set_photo(cid, promo.jpeg(base64.b64decode(img.split(",", 1)[-1])))
+    u = adm(r)
+    try: d = await r.json()
+    except ValueError: d = {}
+    image = None
+    if d.get("image"):
+        try: image = promo.jpeg(base64.b64decode(str(d["image"]).split(",", 1)[-1]))
         except Exception: return err_("Rasm ochilmadi")
-    elif act == "set":
-        st = studio(cid)
-        if d.get("mode") in ("poster", "photo"): st["mode"] = d["mode"]
-        if "caption" in d: st["caption"] = str(d["caption"]).strip()[:450]
-        if d.get("undo") and os.path.exists(promo_photo(cid, "_prev")): os.replace(promo_photo(cid, "_prev"), promo_photo(cid))
-        if d.get("remove"):
-            for p in (promo_photo(cid), promo_photo(cid, "_prev")):
-                with contextlib.suppress(FileNotFoundError): os.remove(p)
-        if d.get("reset"): st = {"mode": st.get("mode", "poster")}
-        studio_save(cid, st)
-    else: raise web.HTTPNotFound()
-    return web.json_response(studio_state(cid))
+    spawn_promo(u["id"], int(r.match_info["i"]), str(d.get("text") or "").strip()[:3500], image); return ok_()
 @R.post("/api/admin/ai/text")
 async def api_ai_text(r):
     adm(r); d = await r.json()
