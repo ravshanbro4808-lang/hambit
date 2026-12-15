@@ -27,8 +27,7 @@ DB = env("DB_PATH") or (os.path.join(VOL, "academy.db") if VOL else "academy.db"
 SHOTS = os.path.join(os.path.dirname(DB) or ".", "shots")   # to'lov cheklari shu yerda saqlanadi
 PORT = int(env("PORT", "8080"))
 TZ = timezone(timedelta(hours=5))                # Toshkent vaqti
-AI_KEY = env("GEMINI_API_KEY")                   # e'lon matni uchun (ixtiyoriy)
-AI_MODEL = env("GEMINI_MODEL") or "gemini-3.8-flash"
+
 bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
 dp = Dispatcher()
 E = html.escape
@@ -237,7 +236,11 @@ def left_txt(c):
 # ---------- Joylar limiti ----------
 # Ro'yxatdan o'tgan o'quvchi joyni vaqtincha band qiladi (odatda 24 soat).
 # Chek yuborsa vaqt to'xtaydi; to'lasa va kanalga qo'shilsa joy doimiy bo'ladi.
-FULL_TXT = "Joylar tugadi"
+ADMIN_NICK = "@" + (env("ADMIN_NICK") or "haeron_academy_admin").lstrip("@")
+ADMIN_URL = "https://t.me/" + ADMIN_NICK[1:]
+ADMIN_LINE = f"👨‍💼 Admin: {ADMIN_NICK}"
+FULL_TXT = "Limit to'ldi — ro'yxatdan o'tish tugadi"
+FULL_ALERT = f"⛔️ {FULL_TXT}.\n{ADMIN_LINE}"
 def norm_lim(s):
     s = str(s or "").strip()
     if s in ("", "-", "0"): return ""
@@ -306,7 +309,7 @@ def hold_note(a, c):
             f"⏰ Oxirgi muddat: <b>{fts(a['hold_until'])}</b>")
 def pay_block(a):
     if not course_of(a["course_id"]): return "Bu kurs o'chirilgan. Pul o'tkazmang."
-    if gone(a): return "Joyingiz bo'shatilgan. Pul o'tkazmang — avval qayta ro'yxatdan o'ting."
+    if gone(a): return f"Joyingiz bo'shatilgan. Pul o'tkazmang — avval qayta ro'yxatdan o'ting. {ADMIN_LINE}"
     return ""
 def set_hold(aid, c):
     t = now_ts() + hold_of(c) * 60 if c and limit_of(c) and hold_of(c) else 0
@@ -322,7 +325,7 @@ async def release(aid, by_admin=False):
     a = get_app(aid)
     why = "Admin joyingizni bo'shatdi." if by_admin else "To'lov muddati tugadi."
     await tell(a["tg_id"], f"⌛️ <b>Joyingiz bo'shatildi.</b>\n📚 {E(a.get('title') or '')} — {E(a.get('grp') or '')}\n{why} "
-               "Bo'sh joy bo'lsa, qayta ro'yxatdan o'tishingiz mumkin.\nTo'lov qilgan bo'lsangiz, admin bilan bog'laning.")
+               "Bo'sh joy bo'lsa, qayta ro'yxatdan o'tishingiz mumkin.\nTo'lov qilgan bo'lsangiz, admin bilan bog'laning.\n\n" + ADMIN_LINE)
     if not by_admin:
         for x in admin_ids():
             await tell(x, f"⌛️ Joy avtomatik bo'shatildi: <b>{E(a['name'])}</b> — {E(a.get('title') or '')} ({E(a.get('grp') or '')})")
@@ -374,7 +377,7 @@ def card(c, admin=False):
     lt = left_txt(c)
     if lt: t += f"<b>{lt}</b>\n"
     left = seats_left(c) if c.get("id") else (limit_of(c) or None)
-    if left == 0: t += f"<b>⛔️ {FULL_TXT}</b>\n"
+    if left == 0: t += f"<b>⛔️ {FULL_TXT}</b>\n{ADMIN_LINE}\n"
     elif left is not None: t += f"🪑 Bo'sh joy: <b>{left} ta</b>" + f" (jami {limit_of(c)})" + "\n"
     t += LINE + "\n"
     t += kv("🎯", "Daraja", c.get("levels")) + kv("🗓", "Kunlar", c.get("schedule")) + kv("⏰", "Soat", c.get("ltime"))
@@ -433,6 +436,7 @@ def join_kb(a):
     ch = channel_of(a)
     return IM(inline_keyboard=[[IB(text="📣 Kanalga qo'shilish", url=ch)]]) if ch else None
 
+def good_phone(p): return 9 <= len(re.sub(r"\D", "", str(p or ""))) <= 15
 async def make_app(course_id, user, name, phone, src):
     """(ariza_id, yangi_mi). Bir kursga ikkinchi marta ariza yaratmaydi."""
     c = rows("SELECT * FROM courses WHERE id=?", (course_id,))
@@ -443,6 +447,8 @@ async def make_app(course_id, user, name, phone, src):
     if old and not gone(old[0]):
         run("UPDATE apps SET name=?, phone=? WHERE id=?", (name, phone, old[0]["id"]))
         return old[0]["id"], False
+    if not c["active"]: return 0, False
+    if reg_closed(c): return -2, False
     if is_full(c): return -1, False
     if old:   # bo'shatilgan ariza qayta tiklanadi
         aid = old[0]["id"]
@@ -581,10 +587,14 @@ async def courses(c: CallbackQuery):
 async def send_course(m, cid):
     r = rows("SELECT * FROM courses WHERE id=? AND active=1", (cid,))
     if not r: return False
-    if is_full(r[0]): first = IB(text=f"⛔️ {FULL_TXT}", callback_data="full")
+    mine = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (m.chat.id, cid))
+    full = False
+    if mine and not gone(mine[0]): first = IB(text="✅ Siz ro'yxatdan o'tgansiz", callback_data="my")
+    elif is_full(r[0]): full = True; first = IB(text="⛔️ Limit to'ldi — ro'yxat tugadi", callback_data="full")
     elif reg_closed(r[0]): first = IB(text="🔒 Ro'yxat yopilgan", callback_data="closed")
     else: first = IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{cid}")
     rowsb = [[first]]
+    if full: rowsb.append([IB(text="💬 Adminga yozish", url=ADMIN_URL)])
     if os.path.exists(cert_path(cid)): rowsb.append([IB(text="👨‍🏫 O'qituvchi sertifikati", callback_data=f"cert:{cid}")])
     rowsb.append([IB(text="⬅️ Kurslar ro'yxati", callback_data="courses")])
     await send_long(m, card(r[0]), IM(inline_keyboard=rowsb)); return True
@@ -595,7 +605,7 @@ async def course(c: CallbackQuery):
     await c.answer()
 
 @dp.callback_query(F.data == "full")
-async def full_cb(c: CallbackQuery): await c.answer("Joylar tugadi", show_alert=True)
+async def full_cb(c: CallbackQuery): await c.answer(FULL_ALERT, show_alert=True)
 
 @dp.callback_query(F.data.startswith("cert:"))
 async def cert(c: CallbackQuery):
@@ -608,10 +618,14 @@ async def closed_cb(c: CallbackQuery): await c.answer("Bu kursga ro'yxatdan o'ti
 
 @dp.callback_query(F.data.startswith("ap:"))
 async def ap(c: CallbackQuery, state: FSMContext):
-    _c = rows("SELECT * FROM courses WHERE id=?", (int(c.data[3:]),))
-    if _c and reg_closed(_c[0]): return await c.answer("Bu kursga ro'yxatdan o'tish yopilgan", show_alert=True)
-    _old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (c.from_user.id, int(c.data[3:])))
-    if _c and is_full(_c[0]) and not (_old and not gone(_old[0])): return await c.answer("Joylar tugadi", show_alert=True)
+    cid = int(c.data[3:])
+    _c = rows("SELECT * FROM courses WHERE id=?", (cid,))
+    if not _c: return await c.answer("Kurs topilmadi", show_alert=True)
+    _old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (c.from_user.id, cid))
+    if _old and not gone(_old[0]): return await c.answer("Siz bu kursga allaqachon ro'yxatdan o'tgansiz. «Arizalarim»ga qarang.", show_alert=True)
+    if not _c[0]["active"]: return await c.answer("Kurs topilmadi", show_alert=True)
+    if reg_closed(_c[0]): return await c.answer("Bu kursga ro'yxatdan o'tish yopilgan", show_alert=True)
+    if is_full(_c[0]): return await c.answer(FULL_ALERT, show_alert=True)
     await state.set_state(Apply.name); await state.update_data(cid=int(c.data[3:]))
     if _c and limit_of(_c[0]) and hold_of(_c[0]): await c.message.answer(think_text(_c[0]))
     await c.message.answer("Ism va familiyangizni yozing:"); await c.answer()
@@ -626,10 +640,11 @@ async def ap_name(m: Message, state: FSMContext):
 @dp.message(Apply.phone)
 async def ap_phone(m: Message, state: FSMContext):
     phone = m.contact.phone_number if m.contact else m.text
-    if not phone: return await m.answer("Telefon raqamingizni yozing yoki tugma orqali yuboring:")
+    if not good_phone(phone): return await m.answer("Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67 — yoki tugma orqali yuboring:")
     d = await state.get_data(); await state.clear()
     aid, new = await make_app(d["cid"], m.from_user.model_dump(), d["name"], phone, "Bot")
-    if aid == -1: return await m.answer(f"⛔️ {FULL_TXT}.", reply_markup=ReplyKeyboardRemove())
+    if aid == -1: return await m.answer(FULL_ALERT, reply_markup=ReplyKeyboardRemove())
+    if aid == -2: return await m.answer("Bu kursga ro'yxatdan o'tish yopilgan.", reply_markup=ReplyKeyboardRemove())
     if not aid:
         return await m.answer("Kurs topilmadi.", reply_markup=ReplyKeyboardRemove())
     a = get_app(aid)
@@ -651,9 +666,11 @@ async def my(c: CallbackQuery):
                f"{PAY_ICON[st]} To'lov: {PAY_LABEL[st]}"
                + ("\nKanal havolasi tasdiqlanganda sizga alohida xabarda yuborilgan." if st == "tasdiqlandi" and is_online(r) else ""))
         kb = pay_kb(r["id"]) if st in (None, "rad etildi") else None
-        if gone(r) and st != "tasdiqlandi":
-            txt += "\n⌛️ Joy bo'shatilgan."
-            kb = IM(inline_keyboard=[[IB(text="✍️ Qayta ro'yxatdan o'tish", callback_data=f"ap:{r['course_id']}")]])
+        if gone(r):
+            txt += f"\n⌛️ Joy bo'shatilgan.\n{ADMIN_LINE}"
+            co = course_of(r["course_id"])
+            if not co or is_full(co): txt += f"\n⛔️ {FULL_TXT}"; kb = None
+            else: kb = IM(inline_keyboard=[[IB(text="✍️ Qayta ro'yxatdan o'tish", callback_data=f"ap:{r['course_id']}")]])
         elif st in (None, "rad etildi"):
             note = hold_note(r, course_of(r["course_id"]))
             if note: txt += "\n\n" + note
@@ -665,6 +682,8 @@ async def pay(c: CallbackQuery):
     a = get_app(int(c.data[4:]))
     if not a or a["tg_id"] != c.from_user.id: return await c.answer("Ariza topilmadi", show_alert=True)
     p = last_pay(a["id"])
+    if gone(a):
+        await c.message.answer("⛔️ " + pay_block(a)); return await c.answer()
     if p and p["status"] == "kutilmoqda":
         await c.message.answer("⏳ To'lovingiz tekshirilmoqda. Tasdiqlangach sizga xabar beramiz."); return await c.answer()
     if p and p["status"] == "tasdiqlandi":
@@ -698,6 +717,9 @@ async def pay_shot(m: Message, state: FSMContext):
     d = await state.get_data(); await state.clear()
     a = get_app(d["aid"])
     if not a: return await m.answer("Ariza topilmadi.")
+    p = last_pay(a["id"])
+    if p and p["status"] in ("kutilmoqda", "tasdiqlandi"):
+        return await m.answer("Bu ariza uchun to'lov allaqachon yuborilgan.", reply_markup=menu(m.from_user.id))
     why = pay_block(a)
     if why:
         for x in admin_ids():
@@ -1138,16 +1160,13 @@ async def send_promo(chat_id, cid, text="", image=None):
     wait = await bot.send_message(chat_id, "⏳ E'lon tayyorlanmoqda...")
     try:
         me = await bot.me()
-        intro = await promo.ai_text(AI_KEY, AI_MODEL, c)
-        c = (rows("SELECT * FROM courses WHERE id=?", (cid,)) or [c])[0]
         png = await render(c)
-        cap_, more = promo_texts(c, intro, me.username)
+        cap_, more = promo_texts(c, None, me.username)
         await bot.send_photo(chat_id, BufferedInputFile(png, "elon.png"), caption=cap_)
         for t in more: await bot.send_message(chat_id, t)
         note = "👆 E'lon tayyor. Kanalga yo'naltiring (forward)."
         if more: note += f"\nKurs matni uzun, shuning uchun rasm ostidagidan tashqari yana {len(more)} ta xabar bor — hammasini belgilab yo'naltiring."
-        if not intro: note += "\n\n⚠️ Matn tayyor shablondan olindi: " + ("sun'iy intellekt javob bermadi." if AI_KEY else "Railway'da GEMINI_API_KEY qo'shilmagan.")
-        kb = [[IB(text="🔄 Qayta yozish", callback_data=f"pr:{cid}"), IB(text="📷 O'z rasmim bilan", callback_data=f"pp:{cid}")]]
+        kb = [[IB(text="📷 O'z rasmim bilan", callback_data=f"pp:{cid}")]]
         if os.path.exists(promo_photo(cid)): kb.append([IB(text="🗑 Rasmimni olib tashlash", callback_data=f"px:{cid}")])
         await bot.send_message(chat_id, note, reply_markup=IM(inline_keyboard=kb))
     except Exception:
@@ -1269,7 +1288,7 @@ async def page(r):
 @R.get("/api/me")
 async def me(r):
     u = auth(r)
-    return web.json_response({"admin": is_admin(u["id"]), "id": u["id"], "name": u.get("first_name", "")})
+    return web.json_response({"admin_url": ADMIN_URL, "admin_nick": ADMIN_NICK, "admin": is_admin(u["id"]), "id": u["id"], "name": u.get("first_name", "")})
 @R.get("/api/courses")
 async def api_courses(r):
     u = auth(r); a = is_admin(u["id"]); every = r.query.get("all") and a
@@ -1284,12 +1303,12 @@ async def api_courses(r):
 @R.post("/api/apply")
 async def api_apply(r):
     u = auth(r); d = await r.json()
-    _c = rows("SELECT * FROM courses WHERE id=?", (int(d["course_id"]),))
-    if _c and reg_closed(_c[0]): return err_("Bu kursga ro'yxatdan o'tish yopilgan")
     name, phone = str(d["name"]).strip()[:80], str(d["phone"]).strip()[:30]
     if not name or not phone: return err_("Ism va telefonni yozing")
+    if not good_phone(phone): return err_("Telefon raqami noto'g'ri")
     aid, new = await make_app(int(d["course_id"]), u, name, phone, "Mini ilova")
-    if aid == -1: return err_(FULL_TXT)
+    if aid == -1: return err_(f"{FULL_TXT}. {ADMIN_LINE}")
+    if aid == -2: return err_("Bu kursga ro'yxatdan o'tish yopilgan")
     if not aid: return err_("Kurs topilmadi")
     if new:
         with contextlib.suppress(Exception):
@@ -1306,7 +1325,7 @@ async def api_my(r):
         ch = ""
         why = pay_block(x) if st in (None, "rad etildi") else ""
         out.append({"id": x["id"], "title": x["title"], "grp": x["grp"], "price": x["price"], "created": fdate(x["created"]),
-                    "ltime": x["ltime"], "place": x["place"], "platform": x["platform"], "pay": st, "channel": ch, "block": why, "course_id": x["course_id"], "released": gone(x) and st != "tasdiqlandi", "joined": bool(x["joined"]),
+                    "ltime": x["ltime"], "place": x["place"], "platform": x["platform"], "pay": st, "channel": ch, "block": why, "course_id": x["course_id"], "released": gone(x), "full": bool(course_of(x["course_id"]) and is_full(course_of(x["course_id"]))), "joined": bool(x["joined"]),
                     "until": fts(x["hold_until"]) if x["hold_until"] else "", "hold_txt": dur_txt(hold_of(x)),
                     "cards": [{"id": k["id"], "number": k["number"], "holder": k["holder"]} for k in cards_for(x["course_id"])] if st in (None, "rad etildi") and not why else []})
     return web.json_response(out)
@@ -1383,24 +1402,6 @@ async def api_promo(r):
         try: image = promo.jpeg(base64.b64decode(str(d["image"]).split(",", 1)[-1]))
         except Exception: return err_("Rasm ochilmadi")
     spawn_promo(u["id"], int(r.match_info["i"]), str(d.get("text") or "").strip()[:3500], image); return ok_()
-@R.post("/api/admin/ai/text")
-async def api_ai_text(r):
-    adm(r); d = await r.json()
-    ask = str(d.get("ask", "")).strip()[:800]
-    if not ask: return err_("Nimani o'zgartirishni yozing")
-    cur = {"text": str(d.get("text", ""))[:3000], "lines": [str(x)[:200] for x in d.get("lines", [])][:15],
-           "start": str(d.get("s1", "")), "end": str(d.get("s2", ""))}
-    prompt = ("Sen til o'quv markazi kurs matnini tahrirlovchisan. O'zbek tilida (lotin) yoz. Bo'lim: "
-              f"«{str(d.get('section', ''))[:60]}», kurs: {str(d.get('title', ''))[:90]}.\n"
-              'Faqat JSON qaytar: {"text": umumiy matn (3000 belgigacha, emoji mumkin, HTML va markdownsiz), '
-              '"lines": qisqa bandlar ro\'yxati (15 tagacha), "start": boshiga 1 ta emoji, "end": oxiriga 1 ta emoji}.\n'
-              "Admin so'ramagan qismni o'zgarishsiz qaytar. Berilmagan narx, sana, kafolatni to'qima.\n"
-              f"Hozirgi holat: {json.dumps(cur, ensure_ascii=False)}\nAdmin ko'rsatmasi: {ask}")
-    try: j = await promo.ask_json(AI_KEY, AI_MODEL, prompt)
-    except RuntimeError as e: return err_(str(e))
-    lines = j.get("lines") if isinstance(j.get("lines"), list) else cur["lines"]
-    return ok_(text=str(j.get("text", cur["text"]) or "")[:3000], lines=[str(x)[:120] for x in lines if str(x).strip()][:15],
-               s1=str(j.get("start") or cur["start"])[:8], s2=str(j.get("end") or cur["end"])[:8])
 @R.post("/api/admin/course/{i}/toggle")
 async def api_tg(r): adm(r); run("UPDATE courses SET active=1-active WHERE id=?", (int(r.match_info["i"]),)); return ok_()
 @R.delete("/api/admin/course/{i}")
