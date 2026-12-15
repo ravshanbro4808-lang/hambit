@@ -3,6 +3,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Haeron Academy</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+// mavzu sahifa chizilishidan oldin qo'yiladi (oq chaqnash bo'lmasin)
+const themeMq=matchMedia("(prefers-color-scheme: dark)");
+let themePref="auto";try{themePref=localStorage.getItem("theme")||"auto"}catch(e){}
+function applyTheme(){
+  const dark=themePref==="dark"||(themePref==="auto"&&themeMq.matches);
+  document.documentElement.dataset.theme=dark?"dark":"light";
+  const w=window.Telegram&&Telegram.WebApp;
+  for(const f of ["setHeaderColor","setBackgroundColor"])try{w[f](dark?"#0a1226":"#eef1f8")}catch(e){}
+}
+applyTheme();
+try{themeMq.addEventListener("change",applyTheme)}catch(e){}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@800&family=Public+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -13,11 +26,12 @@
  --ok:#1f8a54;--okd:#146338;--wait:#a86a12;--okbg:#dff1e6;--waitbg:#f7ead2;--nobg:#fbe0e1;
  --s1:#e8ecfa;--s2:#fdeceb;--sh:rgba(27,42,107,.16);
  --hd:"Public Sans",system-ui,-apple-system,sans-serif;--bd:"Public Sans",system-ui,-apple-system,sans-serif;--kr:"Noto Sans KR","Public Sans",sans-serif}
-@media(prefers-color-scheme:dark){:root{
+:root{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark;
  --bg:#0a1226;--card:#121c38;--ink:#eef1fb;--mut:#97a3c4;--line:#26345e;
  --navy:#3d57d6;--blue:#4f68e6;--pe:#2a3fa8;--red:#ef5a63;--redd:#b8323b;
  --ok:#2fb36b;--okd:#1b7d4b;--wait:#e6b25a;--okbg:#17382b;--waitbg:#3a2e17;--nobg:#4a2429;
- --s1:#1b2850;--s2:#3a2030;--sh:rgba(0,0,0,.5)}}
+ --s1:#1b2850;--s2:#3a2030;--sh:rgba(0,0,0,.5)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{overflow-x:hidden;scroll-behavior:smooth}
 body{margin:0;font:16px/1.5 var(--bd);font-weight:500;background:var(--bg);color:var(--ink);overflow-x:hidden;padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}
@@ -378,14 +392,25 @@ label.btn{margin:0;font-size:15.5px;color:var(--ink)}
 .opts button{flex-direction:column;gap:1px;min-width:0;min-height:40px;padding:5px 2px;border-radius:12px;font-size:13.5px;background:var(--s1);color:var(--ink);box-shadow:none}
 .opts button small{font-size:10.5px;opacity:.75}
 .opts button.on{background:var(--blue);color:#fff}
-.opts button:disabled{opacity:.35}
+.opts button.has{box-shadow:inset 0 0 0 2px var(--blue)}
 .afn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-weight:600;color:var(--mut)}
 .afn button{min-height:36px;padding:6px 14px;font-size:13.5px}
+header .gear{flex:none;width:46px;height:46px;min-height:0;padding:0;border-radius:15px;background:rgba(255,255,255,.18);box-shadow:none;font-size:22px}
+body.sc header .gear{width:38px;height:38px;border-radius:12px;font-size:18px}
+header p{white-space:normal;max-height:44px}
+body.sc header p{max-height:0}
+.setbg{position:fixed;inset:0;z-index:45;display:none;align-items:flex-end;background:rgba(5,10,20,.6)}
+.setbg.on{display:flex}
+.setbox{width:100%;display:grid;gap:10px;padding:20px 14px calc(18px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:var(--card);color:var(--ink);animation:rise .25s both}
+.thm{width:100%;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 16px;text-align:left;background:var(--s1);color:var(--ink);box-shadow:none}
+.thm small{font-size:12.5px;font-weight:600;color:var(--mut)}
+.thm.on{box-shadow:inset 0 0 0 2.5px var(--blue)}
 </style></head><body>
-<header><div><h1>Haeron <span>Academy</span></h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><div class="seal">한</div></header>
+<header><div><h1>Haeron <span>Academy</span></h1><p>Koreys va ingliz tili · onlayn kurslar</p></div><button class="gear" data-act="settings" aria-label="Sozlamalar">⚙️</button><div class="seal">한</div></header>
 <main id="v"></main><nav id="nav"></nav>
 <div id="toast" class="toast" role="status"></div>
 <div id="lb" class="lb" data-act="unzoom"></div>
+<div id="set" class="setbg" data-act="setclose"></div>
 <script>
 const tg=Telegram.WebApp;tg.ready();tg.expand();
 const $=id=>document.getElementById(id);
@@ -485,11 +510,11 @@ const appList=()=>S.apps.filter(a=>match(a));
 function appFilter(){
   const f=S.af,any=f.y||f.m||f.d,list=appList();
   const count=k=>{const c={};S.apps.filter(a=>match(a,k)).forEach(a=>{const v=dpart(a,k);c[v]=(c[v]||0)+1});return c};
-  const opt=(k,v,label,n)=>`<button class="${f[k]===v?"on":""}" data-act="afset" data-k="${k}" data-v="${v}" ${!n&&f[k]!==v?"disabled":""} aria-pressed="${f[k]===v}"><b>${label}</b>${k!=="d"&&n?`<small>${n} ta</small>`:""}</button>`;
+  const opt=(k,v,label,n)=>`<button class="${f[k]===v?"on":n?"has":""}" data-act="afset" data-k="${k}" data-v="${v}" aria-pressed="${f[k]===v}"><b>${label}</b>${k!=="d"&&n?`<small>${n} ta</small>`:""}</button>`;
   const title=[f.y&&f.y+"-yil",f.m&&MONTHS[f.m-1],f.d&&f.d+"-sana"].filter(Boolean).join(", ");
   let body="";
   if(S.afOpen){
-    const cy=count("y"),cm=count("m"),cd=count("d"),years=[...new Set(S.apps.map(a=>dpart(a,"y")))].sort();
+    const cy=count("y"),cm=count("m"),cd=count("d"),years=[...new Set([...S.apps.map(a=>dpart(a,"y")),String(new Date().getFullYear())])].sort();
     body=`<div class="afb"><label>Yil</label><div class="opts c3">${years.map(y=>opt("y",y,y,cy[y])).join("")}</div>
 <label>Oy</label><div class="opts c3">${MONTHS.map((n,i)=>opt("m",String(i+1),n,cm[i+1])).join("")}</div>
 <label>Sana</label><div class="opts c7">${Array.from({length:31},(_,i)=>opt("d",String(i+1),i+1,cd[i+1])).join("")}</div></div>`;
@@ -679,6 +704,12 @@ async function go(tab,sub){
 
 function keepRender(){const y=scrollY;render();window.scrollTo({top:y,behavior:"instant"})}
 
+/* ---- sozlamalar ---- */
+const THEMES=[["auto","📱 Qurilma bo'yicha","Telefoningiz rejimiga moslashadi"],["light","☀️ Kunduzgi rejim","Doim yorug'"],["dark","🌙 Tungi rejim","Doim qorong'i"]];
+function drawSettings(){
+  $("set").innerHTML=`<div class="setbox" data-act="noop"><h3>⚙️ Sozlamalar</h3>${THEMES.map(([k,l,h])=>`<button class="thm${themePref===k?" on":""}" data-act="theme" data-v="${k}" aria-pressed="${themePref===k}"><b>${l}</b><small>${h}</small></button>`).join("")}<button class="s wide" data-act="setclose">Yopish</button></div>`;
+}
+
 /* ---- amallar: hammasi bitta joyda, xatolik doim ko'rsatiladi ---- */
 const A={
 go:d=>go(d.k),
@@ -717,6 +748,10 @@ paysend:async()=>{
 },
 join:d=>{try{/^https:\/\/t\.me\//i.test(d.u)?tg.openTelegramLink(d.u):tg.openLink(d.u)}catch(e){location.href=d.u}},
 contact:d=>{try{/^https:\/\/t\.me\//i.test(d.u)?tg.openTelegramLink(d.u):(location.href=d.u)}catch(e){location.href=d.u}},
+settings:()=>{drawSettings();$("set").classList.add("on")},
+setclose:()=>$("set").classList.remove("on"),
+noop:()=>{},
+theme:d=>{themePref=d.v;try{localStorage.setItem("theme",d.v)}catch(e){}applyTheme();drawSettings()},
 unzoom:()=>{$("lb").classList.remove("on");$("lb").innerHTML=""},
 zoom:d=>{const im=document.querySelector('img[data-shot="'+d.id+'"]');if(!im||!im.src)return toast("Rasm yuklanmoqda","err");$("lb").innerHTML='<img src="'+im.src+'" alt="Chek">';$("lb").classList.add("on")},
 seen:async d=>{await api(`/api/admin/app/${d.id}/done`,"POST");await go("apps")},
