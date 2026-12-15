@@ -452,7 +452,7 @@ async def make_app(course_id, user, name, phone, src):
     if is_full(c): return -1, False
     if old:   # bo'shatilgan ariza qayta tiklanadi
         aid = old[0]["id"]
-        run("UPDATE apps SET name=?, phone=?, username=?, src=?, status='yangi', joined=0 WHERE id=?", (name, phone, un, src, aid))
+        run("UPDATE apps SET name=?, phone=?, username=?, src=?, status='yangi', joined=0, created=CURRENT_TIMESTAMP WHERE id=?", (name, phone, un, src, aid))
         # eski joyning to'lovlari tarixda qoladi, lekin yangi joy uchun qayta to'lanadi
         run("UPDATE payments SET status='eski' WHERE app_id=? AND status IN ('tasdiqlandi','rad etildi')", (aid,))
     else:
@@ -1409,7 +1409,7 @@ async def api_del(r): adm(r); delete_course(int(r.match_info["i"])); return ok_(
 @R.get("/api/admin/apps")
 async def api_apps(r):
     adm(r)
-    rs = rows("SELECT a.*, c.title, c.grp FROM apps a LEFT JOIN courses c ON c.id=a.course_id ORDER BY a.id DESC LIMIT 100")
+    rs = rows("SELECT a.*, c.title, c.grp FROM apps a LEFT JOIN courses c ON c.id=a.course_id ORDER BY a.created DESC, a.id DESC")
     for x in rs:
         p = last_pay(x["id"])
         x["released"] = gone(x)
