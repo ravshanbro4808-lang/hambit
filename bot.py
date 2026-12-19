@@ -444,7 +444,7 @@ def norm_nick(s):
     return "@" + s if re.fullmatch(r"[A-Za-z0-9_]{4,32}", s) else None
 def who_line(a): return f"👤 Kim uchun: <b>{E(a['name'])}</b>\n" if a.get("for_other") else ""
 def admin_reg_url(c):
-    t = f"Assalomu alaykum, «{c.get('title') or ''}» kursi bo'yicha yozilmoqchi edim."
+    t = f"Assalomu alaykum, {c.get('title') or ''} bo'yicha yozilmoqchi edim."
     return ADMIN_URL + "?text=" + quote(t)
 def good_phone(p): return 9 <= len(re.sub(r"\D", "", str(p or ""))) <= 15
 async def make_app(course_id, user, name, phone, src, other=False, other_un=""):

@@ -477,7 +477,7 @@ function facts(c){
   return `<div class="facts">`+L.map(x=>`<div class="fact${x.w||x===lastNW?" w":""}"><div class="fk"><i>${x.e}</i>${x.k}</div><div class="fv">${x.v}</div></div>`).join("")+`</div>`;
 }
 const adminBtn=()=>`<button class="s" data-act="contact" data-u="${esc(S.adminUrl||"https://t.me/haeron_academy_admin")}">💬 Admin: ${esc(S.adminNick||"@haeron_academy_admin")}</button>`;
-const adminReg=c=>`<button class="s" data-act="contact" data-u="${esc((S.adminUrl||"https://t.me/haeron_academy_admin")+"?text="+encodeURIComponent("Assalomu alaykum, «"+(c.title||"")+"» kursi bo'yicha yozilmoqchi edim."))}">👨‍💼 Admin orqali ro'yxatdan o'tish</button>`;
+const adminReg=c=>`<button class="s" data-act="contact" data-u="${esc((S.adminUrl||"https://t.me/haeron_academy_admin")+"?text="+encodeURIComponent("Assalomu alaykum, "+(c.title||"")+" bo'yicha yozilmoqchi edim."))}">👨‍💼 Admin orqali ro'yxatdan o'tish</button>`;
 const otherBtn=c=>`<button class="s" data-act="apply" data-id="${c.id}" data-other="1">👥 Boshqa odam uchun ro'yxatdan o'tish</button>`;
 const fullBox=()=>`<div class="fullbox"><button disabled>⛔️ Limit to'ldi — ro'yxatdan o'tish tugadi</button>${adminBtn()}</div>`;
 function tk(c,i,acts,admin){
