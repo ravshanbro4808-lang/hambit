@@ -334,7 +334,7 @@ async def release(aid, by_admin=False):
 
 async def sweep():
     """Muddati o'tganlarni bo'shatadi; limit keyin qo'yilgan bo'lsa, to'lamaganlarga muddat beradi."""
-    q = ("SELECT a.* FROM apps a JOIN courses c ON c.id=a.course_id WHERE a.released=0 AND NOT EXISTS"
+    q = ("SELECT a.* FROM apps a JOIN courses c ON c.id=a.course_id WHERE a.released=0 AND a.src!='Admin' AND NOT EXISTS"
          "(SELECT 1 FROM payments p WHERE p.app_id=a.id AND p.status IN ('tasdiqlandi','kutilmoqda'))")
     for a in rows(q):
         c = course_of(a["course_id"])
@@ -443,8 +443,9 @@ def norm_nick(s):
     if not s: return ""
     return "@" + s if re.fullmatch(r"[A-Za-z0-9_]{4,32}", s) else None
 def who_line(a): return f"👤 Kim uchun: <b>{E(a['name'])}</b>\n" if a.get("for_other") else ""
+INFO_URL = ADMIN_URL + "?text=" + quote("Assalomu alaykum, kurslar bo'yicha ma'lumot olmoqchi edim.")
 def admin_reg_url(c):
-    t = f"Assalomu alaykum, {c.get('title') or ''} bo'yicha yozilmoqchi edim."
+    t = f"Assalomu alaykum, «{c.get('title') or ''}» kursiga yozilmoqchi edim."
     return ADMIN_URL + "?text=" + quote(t)
 def good_phone(p): return 9 <= len(re.sub(r"\D", "", str(p or ""))) <= 15
 async def make_app(course_id, user, name, phone, src, other=False, other_un=""):
@@ -550,6 +551,7 @@ class Apply(StatesGroup): name = State(); phone = State()
 class ApplyO(StatesGroup): name = State(); phone = State(); nick = State()
 class NewCourse(StatesGroup): title = State(); lang = State(); flow = State()
 class NewAdmin(StatesGroup): who = State()
+class AddSeat(StatesGroup): nick = State()
 class NewCard(StatesGroup): number = State(); holder = State()
 class ApproveLink(StatesGroup): link = State()
 class Pay(StatesGroup): shot = State()
@@ -601,6 +603,7 @@ async def courses(c: CallbackQuery):
     kb = [[IB(text=f"{'🇰🇷' if 'koreys' in (x['lang'] or '').lower() else '🇬🇧'} {x['title']} · {x['grp']}", callback_data=f"c:{x['id']}")] for x in cs]
     for x, b in zip(cs, kb):
         if is_full(x): b[0] = IB(text=f"⛔️ {x['title']} · {FULL_TXT}", callback_data=f"c:{x['id']}")
+    kb.insert(0, [IB(text="💬 Kurslar haqida ma'lumot olish", url=INFO_URL)])
     await c.message.answer("📚 <b>Kursni tanlang:</b>", reply_markup=IM(inline_keyboard=kb)); await c.answer()
 
 async def send_course(m, cid):
@@ -1075,6 +1078,7 @@ async def on_error(e: ErrorEvent):
 # ---- joylarni boshqarish ----
 def seat_state(a):
     if a["released"] or expired(a): return "off"
+    if a.get("src") == "Admin": return "joined"   # admin o'zi qo'shgan: kanalda deb hisoblanadi
     if has_pay(a["id"]): return "joined" if a["joined"] else "paid"
     if has_pay(a["id"], "kutilmoqda"): return "check"
     return "hold"
@@ -1091,6 +1095,16 @@ def seat_info(cid):
     return {"id": cid, "title": c["title"], "grp": c["grp"], "lim": limit_of(c), "hold": hold_of(c),
             "taken": len(people), "left": seats_left(c), "people": people,
             "counts": {k: sum(group_of(x["state"]) == k for x in people) for k in GROUPS}}
+def add_seat(cid, nick):
+    """Admin qo'shgan foydalanuvchi: joy band bo'ladi, «Kanalda» ro'yxatiga tushadi."""
+    c = course_of(cid)
+    if not c: return "Kurs topilmadi"
+    if is_full(c): return "Limit to'lgan — bo'sh joy qolmadi"
+    if any((a.get("username") or "").lower() == nick[1:].lower() for a in holders(cid)): return "Bu nik shu kursda allaqachon bor"
+    run("INSERT INTO apps(course_id,tg_id,username,name,phone,src,status,joined) VALUES(?,?,?,?,?,?,?,?)",
+        (cid, 0, nick[1:], nick, "—", "Admin", "ko'rildi", 1))
+    return ""
+
 async def seat_action(aid, act):
     a = get_app(aid)
     if not a: return "Ariza topilmadi"
@@ -1115,6 +1129,7 @@ def seat_view(cid, group=""):
          f"Limit: <b>{d['lim'] or 'belgilanmagan'}</b> · Band: <b>{d['taken']}</b>" + (f" · Bo'sh: <b>{d['left']}</b>" if d["lim"] else ""))
     def btn(k): return IB(text=f"{GROUPS[k]}: {n[k]}", callback_data=f"sg:{cid}:{k}")
     kb = [[btn("joined"), btn("check")], [btn("hold")]]
+    if group == "joined": kb.append([IB(text="➕ Qo'shish", callback_data=f"sad:{cid}")])
     if group:
         people = [x for x in d["people"] if group_of(x["state"]) == group]
         t += f"\n{LINE}\n<b>{GROUPS[group]}</b>" + ("" if people else "\nHozircha hech kim yo'q.")
@@ -1145,6 +1160,26 @@ async def st_cb(c: CallbackQuery):
     if not is_admin(c.from_user.id): return await c.answer()
     if not course_of(int(c.data[3:])): return await c.answer("Kurs topilmadi")
     t, kb = seat_view(int(c.data[3:])); await c.message.answer(t, reply_markup=kb); await c.answer()
+
+@dp.callback_query(F.data.startswith("sad:"))
+async def sad_cb(c: CallbackQuery, state: FSMContext):
+    if not is_admin(c.from_user.id): return await c.answer()
+    cid = int(c.data[4:])
+    if not course_of(cid): return await c.answer("Kurs topilmadi", show_alert=True)
+    if is_full(course_of(cid)): return await c.answer("Limit to'lgan — bo'sh joy qolmadi", show_alert=True)
+    await state.set_state(AddSeat.nick); await state.update_data(cid=cid)
+    await c.message.answer("➕ Qo'shmoqchi bo'lgan foydalanuvchining Telegram nikini yozing (masalan @ali). Bitta nik — bitta joy."); await c.answer()
+
+@dp.message(AddSeat.nick)
+async def sad_nick(m: Message, state: FSMContext):
+    if not is_admin(m.from_user.id): return await state.clear()
+    nick = norm_nick(m.text or "")
+    if not nick: return await m.answer("Nik noto'g'ri. Masalan: @ali — qaytadan yozing:")
+    d = await state.get_data(); await state.clear()
+    e = add_seat(d["cid"], nick)
+    if e: return await m.answer("⛔️ " + e)
+    t, kb = seat_view(d["cid"], "joined")
+    await m.answer(f"✅ {E(nick)} qo'shildi, joy band qilindi.\n\n" + t, reply_markup=kb)
 
 @dp.callback_query(F.data.startswith("sa:"))
 async def sa_cb(c: CallbackQuery):
@@ -1461,6 +1496,13 @@ async def api_seats(r):
     adm(r); d = seat_info(int(r.match_info["i"]))
     if not d: raise web.HTTPNotFound()
     return web.json_response(d)
+@R.post("/api/admin/course/{i}/addseat")
+async def api_addseat(r):
+    adm(r); d = await r.json()
+    nick = norm_nick(d.get("nick"))
+    if not nick: return err_("Nik noto'g'ri. Masalan: @ali")
+    e = add_seat(int(r.match_info["i"]), nick)
+    return err_(e) if e else ok_()
 @R.post("/api/admin/seat/{i}/{act}")
 async def api_seat_act(r):
     adm(r); e = await seat_action(int(r.match_info["i"]), r.match_info["act"])
