@@ -477,6 +477,8 @@ function facts(c){
   return `<div class="facts">`+L.map(x=>`<div class="fact${x.w||x===lastNW?" w":""}"><div class="fk"><i>${x.e}</i>${x.k}</div><div class="fv">${x.v}</div></div>`).join("")+`</div>`;
 }
 const adminBtn=()=>`<button class="s" data-act="contact" data-u="${esc(S.adminUrl||"https://t.me/haeron_academy_admin")}">💬 Admin: ${esc(S.adminNick||"@haeron_academy_admin")}</button>`;
+const adminReg=c=>`<button class="s" data-act="contact" data-u="${esc((S.adminUrl||"https://t.me/haeron_academy_admin")+"?text="+encodeURIComponent("Assalomu alaykum, «"+(c.title||"")+"» kursi bo'yicha yozilmoqchi edim."))}">👨‍💼 Admin orqali ro'yxatdan o'tish</button>`;
+const otherBtn=c=>`<button class="s" data-act="apply" data-id="${c.id}" data-other="1">👥 Boshqa odam uchun ro'yxatdan o'tish</button>`;
 const fullBox=()=>`<div class="fullbox"><button disabled>⛔️ Limit to'ldi — ro'yxatdan o'tish tugadi</button>${adminBtn()}</div>`;
 function tk(c,i,acts,admin){
   return `<article class="tk ${isK(c)?"k":"e"}${c.active?"":" off"}" style="--i:${i}"><div class="stub"><em>${glyph(c)}</em><span>${esc(c.grp)}</span></div><div class="mn">
@@ -526,14 +528,14 @@ const appMore=()=>{const n=appList().length;return !n?empty("Topilmadi","Bu sana
 const when=s=>{const [d,t]=String(s).split(" ");return t?d+", soat "+t:d};
 
 const PAGES={
-courses:()=>S.courses.length?S.courses.map((c,i)=>tk(c,i,c.mine?`<button class="s" data-act="tomy">✅ Siz ro'yxatdan o'tgansiz</button>`:c.full?fullBox():c.closed?`<button disabled>🔒 Ro'yxat yopilgan</button>`:`<button data-act="apply" data-id="${c.id}">Ro'yxatdan o'tish</button>`)).join(""):empty("Tez kunda","Hozircha kurslar yo'q."),
+courses:()=>S.courses.length?S.courses.map((c,i)=>tk(c,i,c.mine?`<button class="s" data-act="tomy">✅ Siz ro'yxatdan o'tgansiz</button>`+(c.full||c.closed?"":otherBtn(c)+adminReg(c)):c.full?fullBox():c.closed?`<button disabled>🔒 Ro'yxat yopilgan</button>`:`<button data-act="apply" data-id="${c.id}">Ro'yxatdan o'tish</button>${otherBtn(c)}${adminReg(c)}`)).join(""):empty("Tez kunda","Hozircha kurslar yo'q."),
 my:()=>S.my.length?S.my.map((a,i)=>{
   const note=!a.released&&a.until&&(a.pay==null||a.pay=="rad etildi")?`<div class="warn">⚠️ <b>Eslatma:</b> ${a.hold_txt} ichida to'lov qilmasangiz, joyingiz bo'shatiladi.<br>Oxirgi muddat: <b>${esc(a.until)}</b></div>`:"";
-  const act=a.released?`<div class="warn">⌛️ Joyingiz bo'shatilgan.</div>`+(a.full?fullBox():`<button data-act="apply" data-id="${a.course_id}">Qayta ro'yxatdan o'tish</button>${adminBtn()}`):a.pay==null||a.pay=="rad etildi"?`<button data-act="pay" data-id="${a.id}">💳 ${a.pay?"Qayta to'lov qilish":"To'lov qilish"}</button>`
+  const act=a.released?`<div class="warn">⌛️ Joyingiz bo'shatilgan.</div>`+(a.full?fullBox():`<button data-act="apply" data-id="${a.course_id}"${a.other?' data-other="1"':""}>Qayta ro'yxatdan o'tish</button>${adminBtn()}`):a.pay==null||a.pay=="rad etildi"?`<button data-act="pay" data-id="${a.id}">💳 ${a.pay?"Qayta to'lov qilish":"To'lov qilish"}</button>`
     :a.pay=="kutilmoqda"?`<button disabled>⏳ Tekshirilmoqda</button>`
     :`<div class="hint">✅ To'lov tasdiqlangan. ${isOn(a.place)?"Kanal havolasi Telegram chatingizga (bot orqali) yuborilgan.":"Darslar oflayn o'tadi, kanal kerak emas."}</div>`;
-  return `<article class="tk k" style="--i:${i}"><div class="stub"><em>${a.pay=="tasdiqlandi"?"✓":"…"}</em><span>${esc(a.grp)}</span></div><div class="mn"><h3>${esc(a.title||"Kurs")}</h3>${steps(a)}${kv("Sana",a.created)}${kv("Soat",a.ltime)}${kv(/^onlayn$/i.test(a.place||"")?"Format":"Manzil",a.place)}${kv("Platforma",a.platform)}${kv("Narx",a.price?fmtP(a.price):"")}${a.joined?kv("Kanal","✅ Qo'shilgansiz"):""}${note}<div class="acts">${act}</div></div></article>`}).join(""):empty("Ariza yo'q","Kursni tanlab, ro'yxatdan o'ting."),
-apps:()=>S.apps.length?appFilter()+appList().slice(0,S.aShow).map((a,i)=>`<article class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><div class="who"><span class="av">${esc((a.name||"?").trim().charAt(0).toUpperCase())}</span><h3>${esc(a.name)}</h3></div><div class="tags"><span class="tag lg">${esc(a.title||"?")}</span>${chipPay(a.pay)}${a.released?'<span class="tag hid">⌛️ Joy bo\'shatilgan</span>':""}</div>
+  return `<article class="tk k" style="--i:${i}"><div class="stub"><em>${a.pay=="tasdiqlandi"?"✓":"…"}</em><span>${esc(a.grp)}</span></div><div class="mn"><h3>${esc(a.title||"Kurs")}</h3>${a.other?kv("Kim uchun","👥 "+esc(a.name)):""}${steps(a)}${kv("Sana",a.created)}${kv("Soat",a.ltime)}${kv(/^onlayn$/i.test(a.place||"")?"Format":"Manzil",a.place)}${kv("Platforma",a.platform)}${kv("Narx",a.price?fmtP(a.price):"")}${a.joined?kv("Kanal","✅ Qo'shilgansiz"):""}${note}<div class="acts">${act}</div></div></article>`}).join(""):empty("Ariza yo'q","Kursni tanlab, ro'yxatdan o'ting."),
+apps:()=>S.apps.length?appFilter()+appList().slice(0,S.aShow).map((a,i)=>`<article class="tk ${a.status=="yangi"?"new":"k"}" style="--i:${i}"><div class="stub"><em>#${a.id}</em><span>${a.status=="yangi"?"yangi":"ko'rildi"}</span></div><div class="mn"><div class="who"><span class="av">${esc((a.name||"?").trim().charAt(0).toUpperCase())}</span><h3>${esc(a.name)}</h3></div><div class="tags"><span class="tag lg">${esc(a.title||"?")}</span>${chipPay(a.pay)}${a.for_other?'<span class="tag">👥 Boshqa uchun</span>':""}${a.released?'<span class="tag hid">⌛️ Joy bo\'shatilgan</span>':""}</div>
 ${kv("Sana va soat",when(a.created))}${kv("Guruh",a.grp)}${kv("Telefon",`<a href="tel:${esc(String(a.phone).replace(/[^\d+]/g,""))}">${esc(a.phone)}</a>`,1)}${kv("Telegram",tgName(a),1)}${kv("Manba",cap(a.src))}
 <div class="acts"><button data-act="contact" data-u="${esc(a.link)}">💬 Telegramdan yozish</button>${a.status=="yangi"?`<button class="s" data-act="seen" data-id="${a.id}">Ko'rildi</button>`:""}<button class="d" data-act="appdel" data-id="${a.id}">O'chirish</button></div></div></article>`).join("")+appMore():empty("Bo'sh","Arizalar yo'q."),
 pays:()=>`<div class="fl">${[["kutilmoqda","Kutilmoqda"],["tasdiqlandi","Tasdiqlangan"],["rad etildi","Rad etilgan"],["","Hammasi"]].map(([f,l])=>`<button class="${S.payF==f?"on":""}" data-act="payf" data-f="${f}">${l}</button>`).join("")}</div>`
@@ -612,10 +614,12 @@ ${v.img?`<div class="annimg"><img src="${v.img}" alt="E'lon rasmi"></div>`:""}
 <label for="atext">E'lon matni</label><textarea id="atext" rows="10" maxlength="3500" placeholder="Matningizni shu yerga yozing yoki qo'ying">${esc(v.text)}</textarea>
 <div class="hint">Ro'yxatdan o'tish havolasi oxiriga o'zi qo'shiladi.</div>
 <div class="acts"><button data-act="annsend">📤 Bot chatiga yuborish</button><button class="s" data-act="vback">Orqaga</button></div></div>`,
-apply:v=>{const c=S.courses.find(x=>x.id==v.id)||{},u=tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
+apply:v=>{const o=!!v.other,c=S.courses.find(x=>x.id==v.id)||{},u=tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
   return `<div class="sheet"><h3>${esc(c.title)}</h3><div class="tags"><span class="tag lg">${esc(c.lang)}</span><span class="tag">Guruh ${esc(c.grp)}</span></div>
-<label for="n">Ism va familiya</label><input id="n" autocomplete="name" value="${esc([u.first_name,u.last_name].filter(Boolean).join(" "))}">
-<label for="p">Telefon raqam</label><input id="p" type="tel" placeholder="+998 90 123 45 67" autocomplete="tel">
+${o?`<div class="hint">👥 Boshqa odam uchun ro'yxatdan o'tmoqdasiz. To'lovni siz qilasiz.</div>`:""}
+<label for="n">${o?"Kim uchun — ism va familiya":"Ism va familiya"}</label><input id="n" autocomplete="${o?"off":"name"}" value="${o?"":esc([u.first_name,u.last_name].filter(Boolean).join(" "))}">
+<label for="p">Telefon raqam${o?" (ixtiyoriy)":""}</label><input id="p" type="tel" placeholder="+998 90 123 45 67" autocomplete="${o?"off":"tel"}">
+${o?`<label for="ou">Telegram nik (ixtiyoriy)</label><input id="ou" placeholder="@nik" autocomplete="off" autocapitalize="off">`:""}
 ${c.lim&&c.hold?`<div class="warn">⚠️ <b>Diqqat:</b> joy sizga ${c.hold_txt}ga band qilinadi. Shu vaqt ichida to'lov qilmasangiz, joyingiz bo'shatiladi. O'ylab ro'yxatdan o'ting.</div>`:""}
 <div class="acts"><button data-act="asend">Yuborish</button><button class="s" data-act="vback">Bekor qilish</button></div></div>`},
 done:v=>`<div class="sheet" style="text-align:center"><div class="seal big">접수</div><h3 style="border:0">Ariza qabul qilindi</h3>
@@ -716,12 +720,13 @@ go:d=>go(d.k),
 sub:d=>go("manage",d.k),
 acc:d=>{const el=document.querySelector('.acc[data-id="'+d.id+'"]');if(!el)return;const o=!el.classList.contains("open");el.classList.toggle("open",o);S.open[d.id]=o;const b=el.querySelector(".acch");if(b)b.setAttribute("aria-expanded",o)},
 copy:async d=>{try{await navigator.clipboard.writeText(d.v)}catch(e){const t=document.createElement("textarea");t.value=d.v;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(_){}t.remove()}toast("Nusxalandi: "+d.v,"ok");hapN("success")},
-apply:d=>{S.view={t:"apply",id:+d.id};render();window.scrollTo({top:0})},
+apply:d=>{S.view={t:"apply",id:+d.id,other:d.other=="1"};render();window.scrollTo({top:0})},
 vback:()=>{S.view=null;render()},
 asend:async()=>{
   const n=$("n").value.trim(),p=$("p").value.trim();
-  if(!n||!p){bad();return toast("Ism va telefonni to'ldiring","err")}
-  const j=await api("/api/apply","POST",{course_id:S.view.id,name:n,phone:p});
+  const o=!!S.view.other;
+  if(!n||(!o&&!p)){bad();return toast(o?"Ismni to'ldiring":"Ism va telefonni to'ldiring","err")}
+  const j=await api("/api/apply","POST",{course_id:S.view.id,name:n,phone:p,other:o,other_un:o?$("ou").value.trim():""});
   const cid=S.view.id;S.my=[];hapN("success");
   if(S.admin){S.tab="manage";S.sub="courses";await load("manage");await openSeats(cid,"hold");nav();toast("Ro'yxatga olindi: «To'lamaganlar»da ✓","ok")}
   else{await go("my");toast("Ariza qabul qilindi. Endi to'lov qiling ✓","ok")}

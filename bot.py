@@ -1,6 +1,6 @@
 import os, re, json, time, hmac, hashlib, sqlite3, asyncio, html, logging, contextlib, base64
 from datetime import datetime, timezone, timedelta
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, quote
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
@@ -160,7 +160,8 @@ def init():
         created TEXT DEFAULT CURRENT_TIMESTAMP)""")
     run("""CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, app_id INTEGER, tg_id INTEGER, card_info TEXT, amount TEXT,
         status TEXT DEFAULT 'kutilmoqda', created TEXT DEFAULT CURRENT_TIMESTAMP, decided TEXT)""")
-    for col in ("hold_until", "released", "joined"): add_col("apps", col, "INTEGER DEFAULT 0")
+    for col in ("hold_until", "released", "joined", "for_other"): add_col("apps", col, "INTEGER DEFAULT 0")
+    add_col("apps", "other_un", "TEXT DEFAULT ''")
     add_col("payments", "link", "TEXT DEFAULT ''")
     run("CREATE TABLE IF NOT EXISTS users(tg_id INTEGER PRIMARY KEY, name TEXT, username TEXT)")
 
@@ -436,32 +437,49 @@ def join_kb(a):
     ch = channel_of(a)
     return IM(inline_keyboard=[[IB(text="📣 Kanalga qo'shilish", url=ch)]]) if ch else None
 
+def norm_nick(s):
+    """'' = bo'sh, None = noto'g'ri, aks holda @nik."""
+    s = re.sub(r"^(https?://)?(t\.me/|telegram\.me/)", "", str(s or "").strip(), flags=re.I).lstrip("@")
+    if not s: return ""
+    return "@" + s if re.fullmatch(r"[A-Za-z0-9_]{4,32}", s) else None
+def who_line(a): return f"👤 Kim uchun: <b>{E(a['name'])}</b>\n" if a.get("for_other") else ""
+def admin_reg_url(c):
+    t = f"Assalomu alaykum, «{c.get('title') or ''}» kursi bo'yicha yozilmoqchi edim."
+    return ADMIN_URL + "?text=" + quote(t)
 def good_phone(p): return 9 <= len(re.sub(r"\D", "", str(p or ""))) <= 15
-async def make_app(course_id, user, name, phone, src):
+async def make_app(course_id, user, name, phone, src, other=False, other_un=""):
     """(ariza_id, yangi_mi). Bir kursga ikkinchi marta ariza yaratmaydi."""
     c = rows("SELECT * FROM courses WHERE id=?", (course_id,))
     if not c: return 0, False
     c = c[0]
-    old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (user["id"], course_id))
+    if other:   # boshqa uchun: bir xil ismli ariza takrorlanmaydi, aks holda har safar yangi ariza
+        old = [x for x in rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? AND for_other=1 AND name=? ORDER BY id DESC", (user["id"], course_id, name)) if not gone(x)][:1]
+    else:
+        old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? AND for_other=0 ORDER BY id DESC LIMIT 1", (user["id"], course_id))
     un = user.get("username")
     if old and not gone(old[0]):
-        run("UPDATE apps SET name=?, phone=? WHERE id=?", (name, phone, old[0]["id"]))
+        if not other: run("UPDATE apps SET name=?, phone=? WHERE id=?", (name, phone, old[0]["id"]))
         return old[0]["id"], False
     if not c["active"]: return 0, False
     if reg_closed(c): return -2, False
     if is_full(c): return -1, False
-    if old:   # bo'shatilgan ariza qayta tiklanadi
+    if old and not other:   # bo'shatilgan ariza qayta tiklanadi
         aid = old[0]["id"]
         run("UPDATE apps SET name=?, phone=?, username=?, src=?, status='yangi', joined=0, created=CURRENT_TIMESTAMP WHERE id=?", (name, phone, un, src, aid))
         # eski joyning to'lovlari tarixda qoladi, lekin yangi joy uchun qayta to'lanadi
         run("UPDATE payments SET status='eski' WHERE app_id=? AND status IN ('tasdiqlandi','rad etildi')", (aid,))
     else:
-        aid = run("INSERT INTO apps(course_id,tg_id,username,name,phone,src) VALUES(?,?,?,?,?,?)",
-                  (course_id, user["id"], un, name, phone, src))
+        aid = run("INSERT INTO apps(course_id,tg_id,username,name,phone,src,for_other,other_un) VALUES(?,?,?,?,?,?,?,?)",
+                  (course_id, user["id"], un, name, phone, src, int(bool(other)), other_un or ""))
     if has_pay(aid): run("UPDATE apps SET released=0, hold_until=0 WHERE id=?", (aid,))
     else: set_hold(aid, c)
-    txt = (f"🆕 <b>Yangi ariza #{aid}</b> ({E(src)})\n📚 {E(c['title'])} — {E(c['grp'])}\n"
-           f"👤 {E(name)}\n📞 {E(phone)}\n🕒 {now_s()}\n💬 <a href=\"{link(un, user['id'])}\">Telegramdan yozish</a>")
+    extra = ""; wlabel = "Telegramdan yozish"
+    if other:
+        wlabel = "Ro‘yxatdan o‘tkazgan odamga yozish"
+        extra = f"👥 <b>Boshqa uchun</b> ro'yxatdan o'tkazdi: {E(' '.join(x for x in (user.get('first_name'), user.get('last_name')) if x) or '?')}\n"
+        if other_un: extra += f"🔖 Uning nigi: {E(other_un)}\n"
+    txt = (f"🆕 <b>Yangi ariza #{aid}</b> ({E(src)})\n📚 {E(c['title'])} — {E(c['grp'])}\n{extra}"
+           f"👤 {E(name)}\n📞 {E(phone)}\n🕒 {now_s()}\n💬 <a href=\"{link(un, user['id'])}\">{wlabel}</a>")
     for a in admin_ids():
         try:
             await bot.send_message(a, txt)
@@ -529,6 +547,7 @@ def make_payment(a, card_id):
 
 # ---------- BOT ----------
 class Apply(StatesGroup): name = State(); phone = State()
+class ApplyO(StatesGroup): name = State(); phone = State(); nick = State()
 class NewCourse(StatesGroup): title = State(); lang = State(); flow = State()
 class NewAdmin(StatesGroup): who = State()
 class NewCard(StatesGroup): number = State(); holder = State()
@@ -587,7 +606,7 @@ async def courses(c: CallbackQuery):
 async def send_course(m, cid):
     r = rows("SELECT * FROM courses WHERE id=? AND active=1", (cid,))
     if not r: return False
-    mine = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (m.chat.id, cid))
+    mine = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? AND for_other=0 ORDER BY id DESC LIMIT 1", (m.chat.id, cid))
     full = False
     if mine and not gone(mine[0]): first = IB(text="✅ Siz ro'yxatdan o'tgansiz", callback_data="my")
     elif is_full(r[0]): full = True; first = IB(text="⛔️ Limit to'ldi — ro'yxat tugadi", callback_data="full")
@@ -595,6 +614,9 @@ async def send_course(m, cid):
     else: first = IB(text="✍️ Ro'yxatdan o'tish", callback_data=f"ap:{cid}")
     rowsb = [[first]]
     if full: rowsb.append([IB(text="💬 Adminga yozish", url=ADMIN_URL)])
+    else:
+        if not reg_closed(r[0]): rowsb.append([IB(text="👥 Boshqa odam uchun ro'yxatdan o'tish", callback_data=f"ao:{cid}")])
+        rowsb.append([IB(text="👨‍💼 Admin orqali ro'yxatdan o'tish", url=admin_reg_url(r[0]))])
     if os.path.exists(cert_path(cid)): rowsb.append([IB(text="👨‍🏫 O'qituvchi sertifikati", callback_data=f"cert:{cid}")])
     rowsb.append([IB(text="⬅️ Kurslar ro'yxati", callback_data="courses")])
     await send_long(m, card(r[0]), IM(inline_keyboard=rowsb)); return True
@@ -621,7 +643,7 @@ async def ap(c: CallbackQuery, state: FSMContext):
     cid = int(c.data[3:])
     _c = rows("SELECT * FROM courses WHERE id=?", (cid,))
     if not _c: return await c.answer("Kurs topilmadi", show_alert=True)
-    _old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (c.from_user.id, cid))
+    _old = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? AND for_other=0 ORDER BY id DESC LIMIT 1", (c.from_user.id, cid))
     if _old and not gone(_old[0]): return await c.answer("Siz bu kursga allaqachon ro'yxatdan o'tgansiz. «Arizalarim»ga qarang.", show_alert=True)
     if not _c[0]["active"]: return await c.answer("Kurs topilmadi", show_alert=True)
     if reg_closed(_c[0]): return await c.answer("Bu kursga ro'yxatdan o'tish yopilgan", show_alert=True)
@@ -655,6 +677,53 @@ async def ap_phone(m: Message, state: FSMContext):
     await m.answer("Keyingi qadamni tanlang:", reply_markup=IM(inline_keyboard=[
         [IB(text="💳 To'lov qilish", callback_data=f"pay:{aid}")], [IB(text="🏠 Bosh menyu", callback_data="home")]]))
 
+# ---- boshqa odam uchun ro'yxatdan o'tish ----
+SKIP = "⏭ O'tkazib yuborish"
+def skip_kb(): return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=SKIP)]], resize_keyboard=True, one_time_keyboard=True)
+
+@dp.callback_query(F.data.startswith("ao:"))
+async def ao(c: CallbackQuery, state: FSMContext):
+    cid = int(c.data[3:]); _c = course_of(cid)
+    if not _c or not _c["active"]: return await c.answer("Kurs topilmadi", show_alert=True)
+    if reg_closed(_c): return await c.answer("Bu kursga ro'yxatdan o'tish yopilgan", show_alert=True)
+    if is_full(_c): return await c.answer(FULL_ALERT, show_alert=True)
+    await state.set_state(ApplyO.name); await state.update_data(cid=cid)
+    if limit_of(_c) and hold_of(_c): await c.message.answer(think_text(_c))
+    await c.message.answer("👥 <b>Boshqa odam uchun ro'yxatdan o'tish</b>\n\nKimni yozdirmoqchisiz? Uning ism va familiyasini yozing:"); await c.answer()
+
+@dp.message(ApplyO.name)
+async def ao_name(m: Message, state: FSMContext):
+    if not m.text: return await m.answer("Ismni matn bilan yozing:")
+    await state.update_data(name=m.text.strip()[:80]); await state.set_state(ApplyO.phone)
+    await m.answer("📞 Uning telefon raqamini yozing (ixtiyoriy):", reply_markup=skip_kb())
+
+@dp.message(ApplyO.phone)
+async def ao_phone(m: Message, state: FSMContext):
+    t = (m.contact.phone_number if m.contact else m.text or "").strip()
+    if t == SKIP: t = ""
+    elif not good_phone(t): return await m.answer("Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67 — yoki o'tkazib yuboring:", reply_markup=skip_kb())
+    await state.update_data(phone=t); await state.set_state(ApplyO.nick)
+    await m.answer("🔖 Uning Telegram nikini yozing, masalan @ali (ixtiyoriy):", reply_markup=skip_kb())
+
+@dp.message(ApplyO.nick)
+async def ao_nick(m: Message, state: FSMContext):
+    t = (m.text or "").strip()
+    nick = "" if t == SKIP else norm_nick(t)
+    if nick is None: return await m.answer("Nik noto'g'ri. Masalan: @ali — yoki o'tkazib yuboring:", reply_markup=skip_kb())
+    d = await state.get_data(); await state.clear()
+    aid, new = await make_app(d["cid"], m.from_user.model_dump(), d["name"], d.get("phone") or "—", "Bot", other=True, other_un=nick)
+    if aid == -1: return await m.answer(FULL_ALERT, reply_markup=ReplyKeyboardRemove())
+    if aid == -2: return await m.answer("Bu kursga ro'yxatdan o'tish yopilgan.", reply_markup=ReplyKeyboardRemove())
+    if not aid: return await m.answer("Kurs topilmadi.", reply_markup=ReplyKeyboardRemove())
+    a = get_app(aid)
+    head = (accepted_text(a) + "\n\n" + who_line(a)) if new else "ℹ️ Bu odam shu kursga allaqachon ro'yxatdan o'tkazilgan.\n" + who_line(a)
+    note = "" if has_pay(aid, "tasdiqlandi", "kutilmoqda") else hold_note(a, course_of(a["course_id"]))
+    if note: head += "\n" + note
+    await m.answer(head, reply_markup=ReplyKeyboardRemove())
+    await m.answer("Keyingi qadamni tanlang:", reply_markup=IM(inline_keyboard=[
+        [IB(text="💳 To'lov qilish", callback_data=f"pay:{aid}")],
+        [IB(text="👥 Yana boshqa odam uchun", callback_data=f"ao:{d['cid']}")], [IB(text="🏠 Bosh menyu", callback_data="home")]]))
+
 # ---- o'quvchi: arizalarim va to'lov ----
 @dp.callback_query(F.data == "my")
 async def my(c: CallbackQuery):
@@ -662,7 +731,7 @@ async def my(c: CallbackQuery):
     if not rs: await c.message.answer("Sizda hali ariza yo'q. «📚 Kurslar» bo'limidan kursni tanlang."); return await c.answer()
     for r in rs:
         p = last_pay(r["id"]); st = p["status"] if p else None
-        txt = (f"📚 <b>{E(r['title'] or '?')}</b>\n👥 Guruh kodi: <b>{E(r['grp'] or '')}</b>\n🕒 {fdate(r['created'])}\n"
+        txt = (f"📚 <b>{E(r['title'] or '?')}</b>\n{who_line(r)}👥 Guruh kodi: <b>{E(r['grp'] or '')}</b>\n🕒 {fdate(r['created'])}\n"
                f"{PAY_ICON[st]} To'lov: {PAY_LABEL[st]}"
                + ("\nKanal havolasi tasdiqlanganda sizga alohida xabarda yuborilgan." if st == "tasdiqlandi" and is_online(r) else ""))
         kb = pay_kb(r["id"]) if st in (None, "rad etildi") else None
@@ -670,7 +739,7 @@ async def my(c: CallbackQuery):
             txt += f"\n⌛️ Joy bo'shatilgan.\n{ADMIN_LINE}"
             co = course_of(r["course_id"])
             if not co or is_full(co): txt += f"\n⛔️ {FULL_TXT}"; kb = None
-            else: kb = IM(inline_keyboard=[[IB(text="✍️ Qayta ro'yxatdan o'tish", callback_data=f"ap:{r['course_id']}")]])
+            else: kb = IM(inline_keyboard=[[IB(text="✍️ Qayta ro'yxatdan o'tish", callback_data=f"{'ao' if r.get('for_other') else 'ap'}:{r['course_id']}")]])
         elif st in (None, "rad etildi"):
             note = hold_note(r, course_of(r["course_id"]))
             if note: txt += "\n\n" + note
@@ -873,7 +942,7 @@ async def apps(c: CallbackQuery):
     def one(r):
         p = last_pay(r["id"]); st = p["status"] if p else None
         return (f"{'✅' if r['status'] != 'yangi' else '🆕'} <b>Ariza #{r['id']}</b>\n📚 {E(r['title'] or '?')} — <b>{E(r['grp'] or '')}</b>\n"
-                f"👤 {E(r['name'])}\n📞 {E(r['phone'])}\n🕒 {fdate(r['created'])}\n📲 Manba: {E(cap(r['src']))}\n"
+                f"{'👥 Boshqa uchun ro' + chr(39) + 'yxatdan o' + chr(39) + 'tkazilgan' + chr(10) if r.get('for_other') else ''}👤 {E(r['name'])}\n📞 {E(r['phone'])}\n🕒 {fdate(r['created'])}\n📲 Manba: {E(cap(r['src']))}\n"
                 f"{PAY_ICON[st]} To'lov: {PAY_LABEL[st]}\n{'⌛️ Joy bo‘shatilgan' + chr(10) if gone(r) else ''}💬 <a href=\"{link(r['username'], r['tg_id'])}\">Telegramdan yozish</a>")
     t = ("\n" + LINE + "\n").join(one(r) for r in rs)
     kb = [[IB(text=f"✅ #{r['id']} ko'rildi", callback_data=f"ok:{r['id']}")] for r in rs if r["status"] == "yangi"]
@@ -1295,7 +1364,7 @@ async def api_courses(r):
     rs = rows("SELECT * FROM courses" + ("" if every else " WHERE active=1"))
     for x in rs:
         x["lines"] = info_lines(x["info"]); x["info_text"] = x.get("info_text") or ""; x["learn_text"] = x.get("learn_text") or ""; x["learn_lines"] = info_lines(x.get("learn", "")); x["cert"] = os.path.exists(cert_path(x["id"])); x["left"] = reg_left(x); x["closed"] = reg_closed(x); x["seats"] = seats_left(x); x["full"] = x["seats"] == 0; x["hold"] = hold_of(x); x["hold_txt"] = dur_txt(x["hold"])
-        mine = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? ORDER BY id DESC LIMIT 1", (u["id"], x["id"]))
+        mine = rows("SELECT * FROM apps WHERE tg_id=? AND course_id=? AND for_other=0 ORDER BY id DESC LIMIT 1", (u["id"], x["id"]))
         x["mine"] = bool(mine) and not gone(mine[0])
         if a: x["taken"] = taken(x["id"])
         if not a: x.pop("channel", None)      # kanal havolasi faqat adminga ko'rinadi
@@ -1303,17 +1372,21 @@ async def api_courses(r):
 @R.post("/api/apply")
 async def api_apply(r):
     u = auth(r); d = await r.json()
-    name, phone = str(d["name"]).strip()[:80], str(d["phone"]).strip()[:30]
-    if not name or not phone: return err_("Ism va telefonni yozing")
-    if not good_phone(phone): return err_("Telefon raqami noto'g'ri")
-    aid, new = await make_app(int(d["course_id"]), u, name, phone, "Mini ilova")
+    other = bool(d.get("other"))
+    name, phone = str(d["name"]).strip()[:80], str(d.get("phone") or "").strip()[:30]
+    if not name: return err_("Ismni yozing")
+    if not other and not phone: return err_("Ism va telefonni yozing")
+    if phone and not good_phone(phone): return err_("Telefon raqami noto'g'ri")
+    nick = norm_nick(d.get("other_un")) if other else ""
+    if nick is None: return err_("Telegram nik noto'g'ri. Masalan: @ali")
+    aid, new = await make_app(int(d["course_id"]), u, name, phone or "—", "Mini ilova", other=other, other_un=nick)
     if aid == -1: return err_(f"{FULL_TXT}. {ADMIN_LINE}")
     if aid == -2: return err_("Bu kursga ro'yxatdan o'tish yopilgan")
     if not aid: return err_("Kurs topilmadi")
     if new:
         with contextlib.suppress(Exception):
             x = get_app(aid)
-            await bot.send_message(u["id"], accepted_text(x) + "\n\n" + hold_note(x, course_of(x["course_id"])), reply_markup=pay_kb(aid))
+            await bot.send_message(u["id"], accepted_text(x) + "\n\n" + who_line(x) + hold_note(x, course_of(x["course_id"])), reply_markup=pay_kb(aid))
     a = get_app(aid)
     until = fts(a["hold_until"]) if a["hold_until"] and not has_pay(aid, "tasdiqlandi", "kutilmoqda") else ""
     return ok_(app_id=aid, new=new, until=until, hold_txt=dur_txt(hold_of(a)))
@@ -1325,7 +1398,7 @@ async def api_my(r):
         ch = ""
         why = pay_block(x) if st in (None, "rad etildi") else ""
         out.append({"id": x["id"], "title": x["title"], "grp": x["grp"], "price": x["price"], "created": fdate(x["created"]),
-                    "ltime": x["ltime"], "place": x["place"], "platform": x["platform"], "pay": st, "channel": ch, "block": why, "course_id": x["course_id"], "released": gone(x), "full": bool(course_of(x["course_id"]) and is_full(course_of(x["course_id"]))), "joined": bool(x["joined"]),
+                    "ltime": x["ltime"], "place": x["place"], "platform": x["platform"], "pay": st, "channel": ch, "block": why, "course_id": x["course_id"], "name": x["name"], "other": bool(x["for_other"]), "released": gone(x), "full": bool(course_of(x["course_id"]) and is_full(course_of(x["course_id"]))), "joined": bool(x["joined"]),
                     "until": fts(x["hold_until"]) if x["hold_until"] else "", "hold_txt": dur_txt(hold_of(x)),
                     "cards": [{"id": k["id"], "number": k["number"], "holder": k["holder"]} for k in cards_for(x["course_id"])] if st in (None, "rad etildi") and not why else []})
     return web.json_response(out)
