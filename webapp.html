@@ -415,7 +415,7 @@ body.sc header p{max-height:0}
 const tg=Telegram.WebApp;tg.ready();tg.expand();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={admin:false,tab:"courses",sub:"courses",courses:[],my:[],apps:[],pays:[],payF:"kutilmoqda",af:{y:"",m:"",d:""},afOpen:false,aShow:50,cards:[],admins:[],counts:{apps:0,pays:0},view:null,open:{},first:true};
+const S={perms:[],permNames:{},notes:[],send:[],sendId:0,admin:false,tab:"courses",sub:"courses",courses:[],my:[],apps:[],pays:[],payF:"kutilmoqda",af:{y:"",m:"",d:""},afOpen:false,aShow:50,cards:[],admins:[],counts:{apps:0,pays:0},view:null,open:{},first:true};
 
 /* ---- server bilan aloqa: xatolik doim ko'rinadi ---- */
 async function api(p,m="GET",b){
@@ -438,7 +438,7 @@ const fDate=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");return m?`${+m[3]}
 const fMon=s=>{const m=/^(\d{4})-(\d\d)$/.exec(s||"");return m?`${cap(UM[+m[2]-1])} ${m[1]} oyigacha`:s};
 const isOn=p=>!String(p||"").trim()||/onlayn|online/i.test(p);
 const fReg=s=>/^\d{4}-\d\d-\d\d$/.test(s||"")?fDate(s)+" gacha":fMon(s);
-const IC={courses:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
+const IC={notes:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',courses:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
 apps:'<path d="M4 13l2.2-7A1.5 1.5 0 0 1 7.6 5h8.8a1.5 1.5 0 0 1 1.4 1L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
 pays:'<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/>',
 manage:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -545,16 +545,18 @@ pays:()=>`<div class="fl">${[["kutilmoqda","Kutilmoqda"],["tasdiqlandi","Tasdiql
 <div class="kvs"><div class="who"><span class="av">${esc((p.name||"?").trim().charAt(0).toUpperCase())}</span><h3>${esc(p.name)}</h3></div>${kv("Telefon",`<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g,""))}">${esc(p.phone)}</a>`,1)}${kv("Kurs",p.title)}${kv("Guruh",p.grp)}${kv("Summa",p.amount?fmtP(p.amount):"")}</div></div>
 ${kv("Karta",p.card_info)}${kv("Telegram",tgName(p),1)}${kv("Sana",p.created)}${kv("Holat",chipPay(p.status),1)}
 <div class="acts">${p.status=="kutilmoqda"?`<button class="ok" data-act="pdec" data-a="ok" data-id="${p.id}">✅ Tasdiqlash</button><button class="d" data-act="pdec" data-a="no" data-id="${p.id}">❌ Rad etish</button>`:""}<button class="s" data-act="contact" data-u="${esc(p.link)}">💬 Telegramdan yozish</button></div></div></article>`).join(""):empty("Bo'sh","Bu bo'limda to'lov yo'q.")),
+notes:()=>S.notes.length?S.notes.map(n=>noteBox(n)).join(""):empty("Eslatma yo'q","Yangi eslatmalar shu yerda chiqadi."),
 manage:()=>{
-  const seg=`<div class="seg">${[["courses","Kurslar"],["cards","Kartalar"],["admins","Adminlar"],["backup","Zaxira"]].map(([k,l])=>`<button class="${S.sub==k?"on":""}" data-act="sub" data-k="${k}">${l}</button>`).join("")}</div>`;
+  const seg=`<div class="seg">${subs().map(([k,l])=>`<button class="${S.sub==k?"on":""}" data-act="sub" data-k="${k}">${l}</button>`).join("")}</div>`;
   let b="";
   if(S.sub=="courses")b=`<button class="wide" data-act="cnew">+ Kurs qo'shish</button>`+S.courses.map((c,i)=>tk(c,i,`<button class="s" data-act="cedit" data-id="${c.id}">✏️ Tahrirlash</button><button data-act="seats" data-id="${c.id}">🪑 Joylar</button><button data-act="cpromo" data-id="${c.id}">📣 E'lon tayyorlash</button><button class="s" data-act="ctoggle" data-id="${c.id}">${c.active?"Yashirish":"Ko'rsatish"}</button><button class="d" data-act="cdel" data-id="${c.id}">O'chirish</button>`,1)).join("");
   if(S.sub=="cards")b=`<div class="sheet"><h3>Karta qo'shish</h3><label for="kc">Qaysi kurs uchun</label><select id="kc"><option value="0">Hamma kurslar</option>${S.courses.map(c=>`<option value="${c.id}">${esc(c.title)} (${esc(c.grp)})</option>`).join("")}</select>
 <label for="kn">Karta raqami</label><input id="kn" inputmode="numeric" placeholder="8600 0000 0000 0000" autocomplete="off">
 <label for="kh">Karta egasi (ism va familiya)</label><input id="kh" placeholder="Ism Familiya" autocomplete="off"><div class="acts"><button data-act="cadd">Qo'shish</button></div></div>`
     +(S.cards.length?S.cards.map(k=>`<div>${bank(k,{course:k.course_id?`${k.title||"?"} (${k.grp||""})`:"Hamma kurslar uchun"})}<button class="d" data-act="kdel" data-id="${k.id}">🗑 Kartani o'chirish</button></div>`).join(""):`<div class="hint">Hali karta qo'shilmagan.</div>`);
-  if(S.sub=="admins")b=`<div class="sheet"><h3>Adminlar</h3>${S.admins.map(a=>`<div class="kv adm"><span>${a.super?"Asosiy":"Admin"}</span><b>${esc(a.name||"Ismi noma'lum")}${a.username?" @"+esc(a.username):""}<br><small>ID ${a.tg_id}</small>${a.super?"":` <button class="d" data-act="admdel" data-id="${a.tg_id}" style="padding:4px 10px;margin-left:6px">Olib tashlash</button>`}</b></div>`).join("")}</div>
-<div class="sheet"><h3>Admin qo'shish</h3><label for="aw">Telegram ID yoki @username</label><input id="aw" placeholder="123456789 yoki @username" autocomplete="off"><div class="hint">@username ishlashi uchun u botga bir marta /start bosgan bo'lishi kerak.</div><div class="acts"><button data-act="admadd">Admin qilish</button></div></div>`;
+  if(S.sub=="admins")b=adminForm();
+  if(S.sub=="notes")b=S.notes.length?S.notes.map(n=>noteBox(n)).join(""):empty("Eslatma yo'q","Yuborilgan eslatmalar shu yerda chiqadi.");
+  if(S.sub=="send")b=sendForm();
   if(S.sub=="backup")b=`<div class="sheet"><h3>Zaxira nusxa</h3><div class="hint">Barcha kurslar, arizalar, to'lovlar va kartalar bazasini fayl qilib chatingizga yuboradi.</div><div class="acts"><button data-act="backup">💾 Chatga yuborish</button></div></div>`;
   return seg+b;
 }};
@@ -675,9 +677,36 @@ const durMin=()=>(+$("dk").value||0)*1440+(+$("ds").value||0)*60+(+$("dm").value
 function durHint(){const h=$("durh");if(!h)return;const m=durMin();h.textContent=m?"Muddatida to'lamaganlarning joyi bo'shatiladi.":"Hozir: joy avtomatik bo'shatilmaydi."}
 
 /* ---- chizish ---- */
+const SUBS=[["courses","Kurslar","kurslar"],["cards","Kartalar","kartalar"],["notes","Eslatmalar","eslatmalar"],["send","Eslatma yuborish","yuborish"],["admins","Admin qo'shish","adminlar"],["backup","Zaxira","zaxira"]];
+const can=p=>S.perms.includes(p),subs=()=>SUBS.filter(x=>can(x[2]));
+const ckRow=(cls,val,label,on,off)=>`<label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" class="${cls}" value="${val}" ${on?"checked":""} ${off?"disabled":""} style="width:20px;height:20px;flex:none;margin:0"><span>${label}</span></label>`;
+const noteBox=n=>`<div class="sheet">${n.who?`<b>${esc(n.who)}</b>${n.sent?"":" · ⚠️ botga yetib bormadi"}<br>`:""}${esc(n.text)}<div class="hint">${esc(n.date)}</div></div>`;
+function adminForm(){
+  return `<div class="sheet"><h3>Admin qo'shish</h3><label for="aw">Telegram ID raqami</label><input id="aw" inputmode="numeric" placeholder="123456789" autocomplete="off">
+<h3>Ruxsatlar</h3>${Object.entries(S.permNames).filter(([k])=>can(k)).map(([k,v])=>ckRow("pm",k,esc(v))).join("")}<div class="acts"><button data-act="admadd">Saqlash</button></div></div>
+<div class="sheet"><h3>Adminlar</h3>${S.admins.map(a=>`<div style="padding:10px 0"><b>${esc(a.name||"Ismi noma'lum")}${a.username?" @"+esc(a.username):""}</b><div class="hint">ID ${a.tg_id} · ${a.super?"Asosiy admin":a.perms.map(p=>esc(S.permNames[p])).join(", ")}</div>${a.super?"":`<div class="acts"><button class="s" data-act="admedit" data-id="${a.tg_id}">Ruxsatlar</button><button class="d" data-act="admdel" data-id="${a.tg_id}">Olib tashlash</button></div>`}</div>`).join("")}</div>`;
+}
+function sendForm(){
+  if(!S.send.length)return empty("Boshlangan kurs yo'q","Darsi boshlangan kurslar shu yerda chiqadi.");
+  const c=S.send.find(x=>x.id==S.sendId)||S.send[0];S.sendId=c.id;
+  const n=c.students.filter(s=>s.ok).length;
+  return `<div class="sheet"><h3>Eslatma yuborish</h3><label for="sc">Kurs</label><select id="sc">${S.send.map(x=>`<option value="${x.id}" ${x.id==c.id?"selected":""}>${esc(x.title)} (${esc(x.grp)})</option>`).join("")}</select>
+<label for="st">Eslatma matni</label><textarea id="st" rows="4" placeholder="Masalan: Bugungi dars soat 19:00 da"></textarea>
+<h3>Kanalga qo'shilganlar (${c.students.length})</h3><div class="hint">Hech kimni belgilamasangiz, hammaga yuboriladi.</div>
+${c.students.map(s=>ckRow("sm",s.id,esc(s.name)+(s.username?" @"+esc(s.username):"")+(s.ok?"":" (botga /start bosmagan)"),false,!s.ok)).join("")}
+<div class="acts"><button id="sb" data-act="nsend" data-all="${n}" ${n?"":"disabled"}>Hammaga yuborish (${n})</button></div></div>`;
+}
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id=="sc"){const x=$("st").value;S.sendId=+t.value;keepRender();$("st").value=x}
+  if(t.classList.contains("sm")){const k=document.querySelectorAll(".sm:checked").length,b=$("sb");b.textContent=k?`Tanlanganlarga yuborish (${k})`:`Hammaga yuborish (${b.dataset.all})`}
+});
+
 function nav(){
   const t=[["courses","📚 Kurslar"]];
   if(S.admin)t.push(["my","📋 Arizalarim"],["apps","📥 Arizalar",S.counts.apps],["pays","💳 To'lovlar",S.counts.pays],["manage","⚙️ Boshqaruv"]);else t.push(["my","📋 Arizalarim"]);
+  if(S.admin){if(!can("arizalar"))t.splice(t.findIndex(x=>x[0]=="apps"),1);if(!can("tolovlar"))t.splice(t.findIndex(x=>x[0]=="pays"),1)}
+  t.splice(2,0,["notes","🔔 Eslatmalar"]);
   const nv=$("nav"),ix=t.findIndex(x=>S.tab==x[0]&&!S.view);nv.style.setProperty("--n",t.length);nv.style.setProperty("--i",Math.max(ix,0));nv.classList.toggle("none",ix<0);nv.innerHTML=t.map(([k,l,n])=>`<button class="${S.tab==k&&!S.view?"on":""}" data-act="go" data-k="${k}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||""}</svg></i><span>${l.slice(l.indexOf(" ")+1)}</span>${n?`<span class="bdg">${n}</span>`:""}</button>`).join("");
 }
 function render(){
@@ -694,8 +723,12 @@ async function load(tab){
   if(tab=="my")S.my=await api("/api/my");
   if(tab=="apps")S.apps=await api("/api/admin/apps");
   if(tab=="pays")S.pays=await api("/api/admin/pays"+(S.payF?"?status="+encodeURIComponent(S.payF):""));
+  if(tab=="notes")S.notes=await api("/api/notes");
   if(tab=="manage"){
+    if(!subs().some(x=>x[0]==S.sub))S.sub=(subs()[0]||[""])[0];
     S.courses=await api("/api/courses?all=1");
+    if(S.sub=="notes")S.notes=await api("/api/admin/notes");
+    if(S.sub=="send")S.send=await api("/api/admin/send");
     if(S.sub=="cards")S.cards=await api("/api/admin/cards");
     if(S.sub=="admins")S.admins=await api("/api/admin/admins");
   }
@@ -808,7 +841,9 @@ cadd:async()=>{
   await api("/api/admin/card","POST",b);hapN("success");toast("Karta qo'shildi ✓","ok");await go("manage","cards");
 },
 kdel:async d=>{if(!await ask("Karta o'chirilsinmi?"))return;await api("/api/admin/card/"+d.id,"DELETE");await go("manage","cards")},
-admadd:async()=>{const w=$("aw").value.trim();if(!w){bad();return toast("ID yoki @username yozing","err")}await api("/api/admin/admin","POST",{who:w});toast("Admin qo'shildi ✓","ok");await go("manage","admins")},
+admadd:async()=>{const w=$("aw").value.trim(),perms=[...document.querySelectorAll(".pm:checked")].map(x=>x.value);if(!/^\d+$/.test(w)){bad();return toast("ID raqamini yozing","err")}if(!perms.length){bad();return toast("Kamida bitta ruxsat tanlang","err")}await api("/api/admin/admin","POST",{who:w,perms});toast("Saqlandi ✓","ok");await go("manage","admins")},
+admedit:d=>{const a=S.admins.find(x=>x.tg_id==d.id);$("aw").value=d.id;document.querySelectorAll(".pm").forEach(c=>c.checked=a.perms.includes(c.value));window.scrollTo({top:0,behavior:"smooth"})},
+nsend:async()=>{const text=$("st").value.trim();if(!text){bad();return toast("Eslatma matnini yozing","err")}const ids=[...document.querySelectorAll(".sm:checked")].map(x=>+x.value);if(!await ask(ids.length?`${ids.length} ta o'quvchiga yuborilsinmi?`:"Hammaga yuborilsinmi?"))return;const r=await api("/api/admin/send","POST",{course_id:S.sendId,ids,text});toast(`Yuborildi: ${r.sent}/${r.total} ✓`,"ok");$("st").value=""},
 admdel:async d=>{if(!await ask("Adminlikdan olib tashlansinmi?"))return;await api("/api/admin/admin/"+d.id,"DELETE");await go("manage","admins")},
 backup:async()=>{await api("/api/admin/backup","POST");toast("Zaxira nusxa chatga yuborildi ✓","ok")}
 };
@@ -859,7 +894,7 @@ document.addEventListener("input",e=>{
       ins.forEach((x,i)=>{x.previousElementSibling.textContent=vals[i]?((r[k++]||[])[0]||"✨"):"＋"})}catch(err){}},300)}
 });
 (async()=>{
-  try{const me=await api("/api/me");S.admin=me.admin;S.adminUrl=me.admin_url;S.adminNick=me.admin_nick}
+  try{const me=await api("/api/me");S.admin=me.admin;S.perms=me.perms||[];S.permNames=me.perm_names||{};S.adminUrl=me.admin_url;S.adminNick=me.admin_nick}
   catch(e){$("v").innerHTML=empty("Telegram ichidan oching","Ilova faqat Telegram bot orqali ishlaydi.");return}
   go("courses");
 })();

@@ -163,6 +163,9 @@ def init():
     for col in ("hold_until", "released", "joined", "for_other"): add_col("apps", col, "INTEGER DEFAULT 0")
     add_col("apps", "other_un", "TEXT DEFAULT ''")
     add_col("payments", "link", "TEXT DEFAULT ''")
+    add_col("admins", "perms", "TEXT")   # NULL = barcha ruxsatlar (eski adminlar)
+    add_col("apps", "reminded", "INTEGER DEFAULT 0"); add_col("apps", "start_sent", "INTEGER DEFAULT 0")
+    run("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, tg_id INTEGER, app_id INTEGER, course_id INTEGER, kind TEXT, text TEXT, created INTEGER, sent INTEGER DEFAULT 0)")
     run("CREATE TABLE IF NOT EXISTS users(tg_id INTEGER PRIMARY KEY, name TEXT, username TEXT)")
 
 def touch(uid, name, un):
@@ -177,7 +180,7 @@ def admin_list():
     out = []
     for i in ids:
         u = (rows("SELECT * FROM users WHERE tg_id=?", (i,)) or [{}])[0]
-        out.append({"tg_id": i, "name": u.get("name") or "", "username": u.get("username") or "", "super": i == SUPER})
+        out.append({"tg_id": i, "name": u.get("name") or "", "username": u.get("username") or "", "super": i == SUPER, "perms": sorted(perms_of(i))})
     return out
 def resolve_user(txt):
     t = (txt or "").strip()
@@ -351,6 +354,72 @@ async def sweep_loop():
         try: await sweep()
         except Exception: log.exception("Joylarni tekshirishda xato")
         await asyncio.sleep(5)
+
+# ---------- Ruxsatlar va eslatmalar ----------
+PERMS = {"kurslar": "Kurslar va joylar", "arizalar": "Arizalar", "tolovlar": "To'lovlar", "kartalar": "Kartalar",
+         "eslatmalar": "Eslatmalar tarixi", "yuborish": "Eslatma yuborish", "adminlar": "Admin qo'shish", "zaxira": "Zaxira nusxa"}
+def perms_of(uid):
+    if uid == SUPER: return set(PERMS)
+    r = rows("SELECT perms FROM admins WHERE tg_id=?", (uid,))
+    if not r: return set()
+    return set(PERMS) if r[0]["perms"] is None else set(r[0]["perms"].split(",")) & set(PERMS)
+API_PERM = {"course": "kurslar", "preview": "kurslar", "seats": "kurslar", "seat": "kurslar", "apps": "arizalar", "app": "arizalar",
+            "pays": "tolovlar", "pay": "tolovlar", "shot": "tolovlar", "cards": "kartalar", "card": "kartalar",
+            "admins": "adminlar", "admin": "adminlar", "notes": "eslatmalar", "send": "yuborish", "backup": "zaxira"}
+CB_PERM = {k: p for p, ks in {"kurslar": "nc ac ae at ad ed ef elg sg st sad sa pr pp px", "arizalar": "apps ok", "tolovlar": "pays pok pno",
+           "kartalar": "cards cn cc cd", "adminlar": "adm rm na", "zaxira": "bk"}.items() for k in ks.split()}
+
+async def notify(uid, app_id, course_id, kind, text, kb=None):
+    """Eslatma mini ilovaga saqlanadi va bot lichkasiga yuboriladi."""
+    nid = run("INSERT INTO notes(tg_id,app_id,course_id,kind,text,created) VALUES(?,?,?,?,?,?)", (uid, app_id, course_id, kind, text, now_ts()))
+    try:
+        await bot.send_message(uid, "🔔 <b>Eslatma</b>\n" + E(text), reply_markup=kb)
+        run("UPDATE notes SET sent=1 WHERE id=?", (nid,)); return True
+    except Exception:
+        log.warning("Eslatma yuborilmadi: %s", uid); return False
+
+def uid_of(a):
+    """Admin nik bilan qo'shgan o'quvchi botga /start bosgan bo'lsa, niki orqali topiladi."""
+    return a["tg_id"] or (resolve_user("@" + a["username"]) if a.get("username") else 0) or 0
+
+def started(c):
+    s = c.get("starts") or ""; today = datetime.now(TZ).date().isoformat()
+    return bool(re.fullmatch(r"\d{4}-\d\d(-\d\d)?", s)) and s <= today[:len(s)]
+
+def left_words(sec):
+    if sec < 3600: return f"{max(1, sec // 60)} daqiqa"
+    d, h = divmod(-(-sec // 3600), 24)
+    return " ".join(x for x in (f"{d} kun" if d else "", f"{h} soat" if h else "") if x)
+
+async def remind():
+    now = now_ts()
+    # to'lamaganlarga har 12 soatda
+    for a in rows("SELECT a.*, c.title FROM apps a JOIN courses c ON c.id=a.course_id WHERE a.released=0 AND a.tg_id>0 AND a.src!='Admin' "
+                  "AND a.hold_until>? AND ?-MAX(COALESCE(a.reminded,0), CAST(strftime('%s',a.created) AS INTEGER))>=43200 "
+                  "AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.app_id=a.id AND p.status IN ('tasdiqlandi','kutilmoqda'))", (now, now)):
+        run("UPDATE apps SET reminded=? WHERE id=?", (now, a["id"]))
+        who = f" ({a['name']} uchun)" if a["for_other"] else ""
+        await notify(a["tg_id"], a["id"], a["course_id"], "tolov",
+                     f"Siz «{a['title']}» kursiga ro'yxatdan o'tgansiz{who}. Agar {left_words(a['hold_until'] - now)} ichida "
+                     "to'lov qilmasangiz, joyingiz bo'shatiladi.", pay_kb(a["id"]))
+    # darslar boshlanganda, faqat kanalga qo'shilganlarga, bir marta (boshlanish kunidan 2 kun ichida, 08:00 dan)
+    t = datetime.now(TZ)
+    if t.hour < 8: return
+    since = datetime.fromtimestamp(now - 2 * 86400, TZ).date().isoformat()
+    for c in rows("SELECT * FROM courses WHERE length(starts)=10 AND starts BETWEEN ? AND ?", (since, t.date().isoformat())):
+        for a in rows("SELECT * FROM apps WHERE course_id=? AND released=0 AND joined=1 AND COALESCE(start_sent,0)=0", (c["id"],)):
+            uid = uid_of(a)
+            if not uid: continue
+            run("UPDATE apps SET start_sent=1 WHERE id=?", (a["id"],))
+            extra = f" Dars kunlari: {c['schedule']}." if c.get("schedule") else ""
+            if c.get("ltime"): extra += f" Dars soati: {c['ltime']}."
+            await notify(uid, a["id"], c["id"], "boshlandi", f"«{c['title']}» kursi darslari boshlandi.{extra}")
+
+async def remind_loop():
+    while True:
+        try: await remind()
+        except Exception: log.exception("Eslatma yuborishda xato")
+        await asyncio.sleep(60)
 
 LINE = "━━━━━━━━━━━━━━━"
 SECTIONS = (("info", "KURS HAQIDA", "📋", "✨"), ("learn", "KURSDA NIMALAR O'RGATILADI", "🎓", "🚀"))
@@ -581,6 +650,7 @@ async def touch_mw(handler, event, data):
 
 def menu(uid):
     b = [[IB(text="📚 Kurslar", callback_data="courses"), IB(text="📋 Arizalarim", callback_data="my")]]
+    b.append([IB(text="🔔 Eslatmalar", callback_data="notes")])
     if BASE: b.append([IB(text="🚀 Mini ilovani ochish", web_app=WebAppInfo(url=BASE + "/app"))])
     if is_admin(uid): b.append([IB(text="⚙️ Admin panel", callback_data="admin")])
     return IM(inline_keyboard=b)
@@ -809,6 +879,18 @@ async def pay_shot(m: Message, state: FSMContext):
 async def pay_shot_bad(m: Message): await m.answer("Iltimos, chekni rasm (skrinshot) qilib yuboring.")
 
 # ---- admin (bot) ----
+@dp.callback_query(F.data == "notes")
+async def my_notes(c: CallbackQuery):
+    ns = rows("SELECT * FROM notes WHERE tg_id=? ORDER BY id DESC LIMIT 10", (c.from_user.id,))
+    await c.message.answer("🔔 <b>Eslatmalar</b>\n\n" + ("\n\n".join(f"<i>{fts(n['created'])}</i>\n{E(n['text'])}" for n in ns) or "Hozircha eslatma yo'q."))
+    await c.answer()
+
+@dp.callback_query.outer_middleware()
+async def perm_mw(handler, c, data):
+    p = CB_PERM.get((c.data or "").split(":")[0])
+    if p and p not in perms_of(c.from_user.id): return await c.answer("Sizda bu bo'limga ruxsat yo'q", show_alert=True)
+    return await handler(c, data)
+
 def adm_kb(): return IM(inline_keyboard=[
     [IB(text="➕ Kurs qo'shish", callback_data="nc"), IB(text="📋 Kurslar", callback_data="ac")],
     [IB(text="📥 Arizalar", callback_data="apps"), IB(text="💳 To'lovlar", callback_data="pays")],
@@ -1053,6 +1135,7 @@ async def adm_rm(c: CallbackQuery):
     if not is_admin(c.from_user.id): return await c.answer()
     i = int(c.data[3:])
     if i == SUPER: return await c.answer("Asosiy adminni olib bo'lmaydi", show_alert=True)
+    if not perms_of(i) <= perms_of(c.from_user.id): return await c.answer("Bu adminning ruxsatlari siznikidan ko'p", show_alert=True)
     run("DELETE FROM admins WHERE tg_id=?", (i,)); await c.answer("Olib tashlandi")
 
 @dp.callback_query(F.data == "na")
@@ -1063,10 +1146,11 @@ async def na(c: CallbackQuery, state: FSMContext):
 
 @dp.message(NewAdmin.who)
 async def na1(m: Message, state: FSMContext):
+    if "adminlar" not in perms_of(m.from_user.id): return await state.clear()
     fo = getattr(m, "forward_origin", None)
     uid = getattr(getattr(fo, "sender_user", None), "id", None) or resolve_user(m.text)
     if not uid: return await m.answer("Topilmadi. ID raqam yozing, @username yozing yoki forward qiling.")
-    await state.clear(); run("INSERT OR IGNORE INTO admins VALUES(?)", (uid,))
+    await state.clear(); run("INSERT OR IGNORE INTO admins(tg_id,perms) VALUES(?,?)", (uid, ",".join(perms_of(m.from_user.id))))
     await m.answer(f"✅ {uid} admin qilindi.", reply_markup=adm_kb())
     with contextlib.suppress(Exception): await bot.send_message(uid, "Siz Haeron Academy botiga admin qilindingiz. /start bosing.")
 
@@ -1327,11 +1411,12 @@ async def bk(c: CallbackQuery):
 
 @dp.message(Command("backup"))
 async def cmd_backup(m: Message):
+    if "zaxira" not in perms_of(m.from_user.id): return
     if is_admin(m.from_user.id): await send_backup(m.chat.id, "Zaxira nusxa")
 
 @dp.message(F.document)
 async def cmd_restore(m: Message):
-    if not is_admin(m.from_user.id) or not (m.caption or "").startswith("/restore"): return
+    if "zaxira" not in perms_of(m.from_user.id) or not (m.caption or "").startswith("/restore"): return
     tmp = DB + ".in"
     try:
         await bot.download(m.document, destination=tmp)
@@ -1378,6 +1463,8 @@ def auth(r):
 def adm(r):
     u = auth(r)
     if not is_admin(u["id"]): raise web.HTTPForbidden()
+    part = r.path.split("/")[3]
+    if part in API_PERM and API_PERM[part] not in perms_of(u["id"]): raise web.HTTPForbidden()
     return u
 def ok_(**kw): return web.json_response({"ok": True, **kw})
 def err_(msg, status=400): return web.json_response({"ok": False, "error": msg}, status=status)
@@ -1392,7 +1479,7 @@ async def page(r):
 @R.get("/api/me")
 async def me(r):
     u = auth(r)
-    return web.json_response({"admin_url": ADMIN_URL, "admin_nick": ADMIN_NICK, "admin": is_admin(u["id"]), "id": u["id"], "name": u.get("first_name", "")})
+    return web.json_response({"admin_url": ADMIN_URL, "admin_nick": ADMIN_NICK, "admin": is_admin(u["id"]), "perms": sorted(perms_of(u["id"])), "perm_names": PERMS, "id": u["id"], "name": u.get("first_name", "")})
 @R.get("/api/courses")
 async def api_courses(r):
     u = auth(r); a = is_admin(u["id"]); every = r.query.get("all") and a
@@ -1583,16 +1670,55 @@ async def api_card_del(r): adm(r); run("DELETE FROM cards WHERE id=?", (int(r.ma
 async def api_admins(r): adm(r); return web.json_response(admin_list())
 @R.post("/api/admin/admin")
 async def api_adm(r):
-    adm(r); d = await r.json(); uid = resolve_user(str(d.get("who", "")))
-    if not uid: return err_("Topilmadi. ID raqam yozing yoki @username (u botga /start bosgan bo'lsin)")
-    run("INSERT OR IGNORE INTO admins VALUES(?)", (uid,))
-    with contextlib.suppress(Exception): await bot.send_message(uid, "Siz Haeron Academy botiga admin qilindingiz. /start bosing.")
+    u = adm(r); d = await r.json(); who = str(d.get("who", "")).strip()
+    uid = resolve_user(who)
+    if not uid: return err_("Admin ID raqamini yozing")
+    mine = perms_of(u["id"]); ps = set(d.get("perms") or []) & set(PERMS)
+    if uid == SUPER or uid == u["id"]: return err_("Asosiy admin yoki o'zingizning ruxsatlaringizni o'zgartirib bo'lmaydi")
+    if not ps: return err_("Kamida bitta ruxsat tanlang")
+    if not (ps | perms_of(uid)) <= mine: return err_("O'zingizda yo'q ruxsatni bera yoki o'zgartira olmaysiz")
+    new = not is_admin(uid)
+    run("INSERT INTO admins(tg_id,perms) VALUES(?,?) ON CONFLICT(tg_id) DO UPDATE SET perms=excluded.perms", (uid, ",".join(sorted(ps))))
+    if new: await tell(uid, "Siz Haeron Academy botiga admin qilindingiz. /start bosing.")
     return ok_()
 @R.delete("/api/admin/admin/{i}")
 async def api_adm_del(r):
-    adm(r); i = int(r.match_info["i"])
+    u = adm(r); i = int(r.match_info["i"])
     if i == SUPER: return err_("Asosiy adminni olib bo'lmaydi")
+    if not perms_of(i) <= perms_of(u["id"]): return err_("Bu adminning ruxsatlari siznikidan ko'p")
     run("DELETE FROM admins WHERE tg_id=?", (i,)); return ok_()
+@R.get("/api/notes")
+async def api_my_notes(r):
+    u = auth(r)
+    return web.json_response([{"text": n["text"], "date": fts(n["created"])} for n in rows("SELECT * FROM notes WHERE tg_id=? ORDER BY id DESC LIMIT 100", (u["id"],))])
+@R.get("/api/admin/notes")
+async def api_all_notes(r):
+    adm(r)
+    q = "SELECT n.*, u.name, u.username FROM notes n LEFT JOIN users u ON u.tg_id=n.tg_id ORDER BY n.id DESC LIMIT 100"
+    return web.json_response([{"text": n["text"], "date": fts(n["created"]), "sent": n["sent"],
+                               "who": n["name"] or ("@" + n["username"] if n["username"] else str(n["tg_id"]))} for n in rows(q)])
+def members(cid):
+    return [a for a in rows("SELECT * FROM apps WHERE course_id=? AND released=0 AND joined=1 ORDER BY name", (cid,))]
+@R.get("/api/admin/send")
+async def api_send_list(r):
+    adm(r); cs = [c for c in rows("SELECT * FROM courses") if started(c)]
+    return web.json_response([{"id": c["id"], "title": c["title"], "grp": c["grp"],
+        "students": [{"id": a["id"], "name": a["name"], "username": a["username"] or "", "ok": bool(uid_of(a))} for a in members(c["id"])]} for c in cs])
+@R.post("/api/admin/send")
+async def api_send(r):
+    adm(r); d = await r.json(); c = course_of(int(d["course_id"])); text = str(d.get("text") or "").strip()[:2000]
+    if not c or not started(c): return err_("Kurs hali boshlanmagan")
+    if not text: return err_("Eslatma matnini yozing")
+    pick = {int(x) for x in d.get("ids") or []}
+    to = {}
+    for a in members(c["id"]):
+        if (not pick or a["id"] in pick) and uid_of(a): to[uid_of(a)] = a["id"]
+    if not to: return err_("Yuboriladigan o'quvchi topilmadi")
+    good = 0
+    for uid, aid in to.items():
+        good += await notify(uid, aid, c["id"], "admin", f"«{c['title']}»: {text}")
+        await asyncio.sleep(0.05)
+    return ok_(sent=good, total=len(to))
 @R.post("/api/admin/backup")
 async def api_backup(r):
     u = adm(r); await send_backup(u["id"], "Zaxira nusxa"); return ok_()
@@ -1614,6 +1740,7 @@ async def main():
         except Exception: pass
     backup_task = asyncio.create_task(backup_loop())
     sweep_task = asyncio.create_task(sweep_loop())
+    remind_task = asyncio.create_task(remind_loop())
     while True:
         try:
             await bot.delete_webhook(drop_pending_updates=False)
