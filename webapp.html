@@ -687,7 +687,7 @@ function adminForm(){
 <div class="sheet"><h3>Adminlar</h3>${S.admins.map(a=>`<div style="padding:10px 0"><b>${esc(a.name||"Ismi noma'lum")}${a.username?" @"+esc(a.username):""}</b><div class="hint">ID ${a.tg_id} · ${a.super?"Asosiy admin":a.perms.map(p=>esc(S.permNames[p])).join(", ")}</div>${a.super?"":`<div class="acts"><button class="s" data-act="admedit" data-id="${a.tg_id}">Ruxsatlar</button><button class="d" data-act="admdel" data-id="${a.tg_id}">Olib tashlash</button></div>`}</div>`).join("")}</div>`;
 }
 function sendForm(){
-  if(!S.send.length)return empty("Boshlangan kurs yo'q","Darsi boshlangan kurslar shu yerda chiqadi.");
+  if(!S.send.length)return empty("Kurs yo'q","Avval kurs qo'shing.");
   const c=S.send.find(x=>x.id==S.sendId)||S.send[0];S.sendId=c.id;
   const n=c.students.filter(s=>s.ok).length;
   return `<div class="sheet"><h3>Eslatma yuborish</h3><label for="sc">Kurs</label><select id="sc">${S.send.map(x=>`<option value="${x.id}" ${x.id==c.id?"selected":""}>${esc(x.title)} (${esc(x.grp)})</option>`).join("")}</select>

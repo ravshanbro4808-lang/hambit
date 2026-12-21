@@ -382,10 +382,6 @@ def uid_of(a):
     """Admin nik bilan qo'shgan o'quvchi botga /start bosgan bo'lsa, niki orqali topiladi."""
     return a["tg_id"] or (resolve_user("@" + a["username"]) if a.get("username") else 0) or 0
 
-def started(c):
-    s = c.get("starts") or ""; today = datetime.now(TZ).date().isoformat()
-    return bool(re.fullmatch(r"\d{4}-\d\d(-\d\d)?", s)) and s <= today[:len(s)]
-
 def left_words(sec):
     if sec < 3600: return f"{max(1, sec // 60)} daqiqa"
     d, h = divmod(-(-sec // 3600), 24)
@@ -1701,13 +1697,13 @@ def members(cid):
     return [a for a in rows("SELECT * FROM apps WHERE course_id=? AND released=0 AND joined=1 ORDER BY name", (cid,))]
 @R.get("/api/admin/send")
 async def api_send_list(r):
-    adm(r); cs = [c for c in rows("SELECT * FROM courses") if started(c)]
+    adm(r); cs = rows("SELECT * FROM courses ORDER BY id DESC")
     return web.json_response([{"id": c["id"], "title": c["title"], "grp": c["grp"],
         "students": [{"id": a["id"], "name": a["name"], "username": a["username"] or "", "ok": bool(uid_of(a))} for a in members(c["id"])]} for c in cs])
 @R.post("/api/admin/send")
 async def api_send(r):
     adm(r); d = await r.json(); c = course_of(int(d["course_id"])); text = str(d.get("text") or "").strip()[:2000]
-    if not c or not started(c): return err_("Kurs hali boshlanmagan")
+    if not c: return err_("Kurs topilmadi")
     if not text: return err_("Eslatma matnini yozing")
     pick = {int(x) for x in d.get("ids") or []}
     to = {}
